@@ -15,6 +15,7 @@ import DayWiseMealPage from '../legacy-pages/DayWiseMealPage';
 import PaymentPage from '../legacy-pages/PaymentPage';
 import PaymentSummaryPage from '../legacy-pages/PaymentSummaryPage';
 import MyTokenPage from '../legacy-pages/MyTokenPage';
+import NotificationDetailPage from '../legacy-pages/NotificationDetailPage';
 import MonthlyReportPage from '../legacy-pages/MonthlyReportPage';
 import SecurityPage from '../legacy-pages/SecurityPage';
 import AdminPanel from '../admin/AdminPanel';
@@ -37,6 +38,7 @@ function AppRoutes() {
       <Route path="/send_message" element={<SendMessagePage />} />
       <Route path="/admin_notification" element={<AdminNotificationPage />} />
       <Route path="/all_notification" element={<MyNotificationPage />} />
+      <Route path="/notification/:notificationId" element={<NotificationDetailPage />} />
       <Route path="/order_daily_meal" element={<OrderDailyMealPage />} />
       <Route path="/day_wise_meal" element={<DayWiseMealPage />} />
       <Route path="/make_payment" element={<PaymentPage />} />

@@ -52,7 +52,7 @@ class NotificationController extends Controller
     {
         $validated = $req->validate([
             'msg_title' => ['required', 'string', 'max:255'],
-            'msg_body' => ['required', 'string', 'max:5000'],
+            'msg_body' => ['required', 'string', 'max:20000'],
         ]);
         $author = $req->user();
         $createdAt = now('Asia/Dhaka');
@@ -119,7 +119,7 @@ class NotificationController extends Controller
         $validated = $req->validate([
             'notify_id' => ['required', 'integer', 'exists:notifications,id'],
             'msg_title' => ['required', 'string', 'max:255'],
-            'msg_body' => ['required', 'string', 'max:5000'],
+            'msg_body' => ['required', 'string', 'max:20000'],
         ]);
         
         $notification = Notify::findOrFail($validated['notify_id']);
@@ -149,6 +149,32 @@ class NotificationController extends Controller
         $notify_id = $req->notify_id;
         $notification = Notify::where('id', $notify_id)->get();
         return $notification;
+    }
+
+    public function GetNotificationDetail(Request $request, int $notificationId): array
+    {
+        $user = $request->user();
+        $notification = Notify::query()->findOrFail($notificationId);
+        $recipient = NotificationDetail::query()
+            ->where('notification_id', $notificationId)
+            ->where('user_id', $user->getKey())
+            ->first();
+
+        abort_unless(
+            (int) $notification->author_id === (int) $user->getKey() || $recipient !== null,
+            403
+        );
+
+        return [
+            'notification_id' => $notification->getKey(),
+            'author_id' => $notification->author_id,
+            'author_name' => $notification->author_name,
+            'msg_title' => $notification->msg_title,
+            'msg_body' => $notification->msg_body,
+            'create_date' => $notification->create_date,
+            'create_time' => $notification->create_time,
+            'status' => $recipient?->status,
+        ];
     }
 
     function GetSelfCreatedNotification(Request $req)

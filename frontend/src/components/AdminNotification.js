@@ -1,7 +1,7 @@
 import React, {Component} from 'react';
 import cogoToast from '../utils/cogoToast';
 import API from '../api/API';
-import {Navigate} from 'react-router-dom';
+import {Link} from 'react-router-dom';
 import Axios from 'axios';
 
 class AdminNotification extends React.Component{
@@ -25,8 +25,12 @@ class AdminNotification extends React.Component{
 		const {user_id} = this.state;
 		const notification_id = id;
 		Axios.get(API.SetReadStatus + "/" + user_id + "/" + notification_id)
-		 .then(res=>{
-		 		this.componentDidMount();
+		 .then(()=>{
+			this.setState(({notification_list}) => ({
+					notification_list: notification_list.map(notification =>
+						notification.notification_id === id ? {...notification, status: 'Read'} : notification
+					),
+				}));
 		 })
 		 .catch(err=>{
 		 	cogoToast.error('Something went wrong!');
@@ -37,19 +41,26 @@ class AdminNotification extends React.Component{
 		const {notification_list} = this.state;
 		const notification_item = notification_list.map((notification)=>{
 			return (
-					<div class="row m-2 animated zoomIn" onClick={this.changeStatus.bind(this, notification.notification_id)}>
+					<div className="row m-2 animated zoomIn" key={notification.notification_id}>
 						<div class="col-md-6 offset-md-3">
-							<div class="card">
-								<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
-								  <div class="card-body">
-								  		<p className="text-dark">Status : {notification.status}</p>
-								  		<p className="text-success">Author : {notification.author_name}</p>
-									    <p className="text-danger">Title : {notification.msg_title}</p>
-									    <p className="text-info">Description : {notification.msg_body}</p>
-									  	<p className="text-muted">Published Date & Time : {notification.create_date} | {notification.create_time}</p>
-								    
-								  </div>
-							</div>
+							<Link
+								to={{
+									pathname: `/notification/${notification.notification_id}`,
+								}}
+								state={{backTo: '/admin_notification'}}
+								className="notification-list-link"
+								onClick={() => this.changeStatus(notification.notification_id)}
+							>
+								<div className="card">
+									<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
+									<div className="card-body">
+										<p className="text-dark">Status : {notification.status}</p>
+										<p className="text-success">Author : {notification.author_name}</p>
+										<p className="text-danger">Title : {notification.msg_title}</p>
+										<p className="text-muted">Published Date &amp; Time : {notification.create_date} | {notification.create_time}</p>
+									</div>
+								</div>
+							</Link>
 						</div>
 					</div>
 	

@@ -1,7 +1,7 @@
 import React, {Component} from 'react';
 import cogoToast from '../utils/cogoToast';
 import API from '../api/API';
-import {Navigate} from 'react-router-dom';
+import {Link} from 'react-router-dom';
 import Axios from 'axios';
 
 class MyNotification extends React.Component{
@@ -25,19 +25,19 @@ class MyNotification extends React.Component{
 		const {notification_list} = this.state;
 		const notification_item = notification_list.map((notification)=>{
 			return (
-					<div class="row m-2 animated zoomIn">
+					<div className="row m-2 animated zoomIn" key={notification.notification_id}>
 						<div class="col-md-6 offset-md-3">
-							<div class="card">
-								<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
-								  <div class="card-body">
-								  		<p className="text-dark">Status : {notification.status}</p>
-								  		<p className="text-success">Author : {notification.author_name}</p>
-									    <p className="text-danger">Title : {notification.msg_title}</p>
-									    <p className="text-info">Description : {notification.msg_body}</p>
-									   	<p className="text-muted">Published Date & Time : {notification.create_date} | {notification.create_time}</p>
-								    
-								  </div>
-							</div>
+							<Link to={`/notification/${notification.notification_id}`} className="notification-list-link">
+								<div className="card">
+									<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
+									<div className="card-body">
+										<p className="text-dark">Status : {notification.status}</p>
+										<p className="text-success">Author : {notification.author_name}</p>
+										<p className="text-danger">Title : {notification.msg_title}</p>
+										<p className="text-muted">Published Date &amp; Time : {notification.create_date} | {notification.create_time}</p>
+									</div>
+								</div>
+							</Link>
 						</div>
 					</div>
 	

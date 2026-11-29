@@ -11,6 +11,7 @@ import SendNotification from '../pages/SendNotification';
 import OrderDailyMeal from '../pages/OrderDailyMeal';
 import Payment from '../pages/Payment';
 import Notification from '../pages/Notification';
+import NotificationDetail from '../pages/NotificationDetail';
 import DayWiseMeal from '../pages/DayWiseMeal';
 import DailyBazar from '../pages/DailyBazar';
 import Settings from '../pages/Settings';
@@ -35,6 +36,7 @@ function AdminRoutes() {
       <Route path="day_wise_meal_report" element={<DayWiseMeal />} />
       <Route path="make_payment" element={<Payment />} />
       <Route path="notification" element={<Notification />} />
+      <Route path="notification/:notificationId" element={<NotificationDetail />} />
       <Route path="daily_bazar_cost" element={<DailyBazar />} />
       <Route path="settings" element={<Settings />} />
       <Route path="billing" element={<Billing />} />

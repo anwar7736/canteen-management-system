@@ -31,6 +31,7 @@ class api {
 	static GetAllNotificationForAdmin   = this.baseURL + "GetAllNotificationForAdmin/";
 	static DeleteNotification   = this.baseURL + "DeleteNotification/";
 	static GetNotification   = this.baseURL + "GetNotification/";
+	static GetNotificationDetail = this.baseURL + "GetNotificationDetail/";
 	static EditNotification   = this.baseURL + "EditNotification";
 	static GetUserProfile   = this.baseURL + "GetUserProfile/";
 	static GetAllPayments   = this.baseURL + "GetAllPayments";

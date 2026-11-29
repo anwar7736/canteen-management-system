@@ -8,7 +8,12 @@ import Axios from 'axios';
 import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import ResponsiveDataTable from '../../components/ResponsiveDataTable';
+import RichTextEditor from '../../components/RichTextEditor';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+
+function hasRichTextContent(value) {
+	return value.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ').trim().length > 0;
+}
 
 class SendNotification extends React.Component{
 	state = {
@@ -22,6 +27,7 @@ class SendNotification extends React.Component{
 		author_name  : '',
 		msg_title : '',
 		msg_body : '',
+		email_body : '',
 		sender_mobile : '',
 		sender_email : '',
 		receivers : '',
@@ -62,7 +68,7 @@ class SendNotification extends React.Component{
 		const errors = {};
 		if (!author_name.trim()) errors.author_name = 'Enter your name.';
 		if (!msg_title.trim()) errors.msg_title = 'Enter a message title.';
-		if (!msg_body.trim()) errors.msg_body = 'Enter your message.';
+		if (!hasRichTextContent(msg_body)) errors.msg_body = 'Enter your message.';
 		this.setState({errors, formError: ''});
 		if (Object.keys(errors).length) return;
 
@@ -107,10 +113,10 @@ class SendNotification extends React.Component{
 	sendEmail=(e)=>{
 		e.preventDefault();
 
-		const {receivers, msg_title, msg_body, customChecked, allChecked} = this.state;
+		const {receivers, msg_title, email_body, customChecked} = this.state;
 		const errors = {};
 		if (!msg_title.trim()) errors.msg_title = 'Enter a message title.';
-		if (!msg_body.trim()) errors.msg_body = 'Enter your message.';
+		if (!email_body.trim()) errors.email_body = 'Enter your message.';
 		if (customChecked && !receivers.trim()) errors.receivers = 'Enter at least one recipient email.';
 		else if (customChecked && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receivers)) errors.receivers = 'Enter a valid email address.';
 		this.setState({errors, formError: ''});
@@ -118,7 +124,7 @@ class SendNotification extends React.Component{
 
 			let myForm = new FormData();
 		 	myForm.append('msg_title', msg_title);
-		 	myForm.append('msg_body', msg_body);
+			myForm.append('msg_body', email_body);
 		 	myForm.append('receivers', 'ForAllUser');
 
 			 // if(receivers.length==0)
@@ -173,35 +179,34 @@ class SendNotification extends React.Component{
     }
 }
 
-handleOpen=()=>{
-	this.clearForm();
-	this.setState({show:true});
-}
-
 handleClose=()=>{
 	this.setState({show:false});
 	this.clearForm();
 }
 
 clearForm=()=>{
-	this.setState({author_name : '', msg_title : '', msg_body : '', receivers : '', errors: {}, formError: ''});
+	this.setState({author_name : '', msg_title : '', msg_body : '', email_body: '', receivers : '', errors: {}, formError: ''});
 }
 
 editIconOnClick=(id)=>{
-	this.setState({editID : id});
+	this.setState({editID : id, errors: {}, formError: ''});
 	Axios.get(API.GetNotification + id)
 	.then(res=>{
+		const notification = res.data?.[0];
+		if (!notification) {
+			cogoToast.error('Notification could not be loaded.');
+			return;
+		}
 		this.setState({
-			author_name : res.data[0].author_name,
-			msg_title : res.data[0].msg_title,
-			msg_body : res.data[0].msg_body,
+			author_name : notification.author_name,
+			msg_title : notification.msg_title,
+			msg_body : notification.msg_body,
+			show: true,
 		});
 	}).
-	catch(err=>{
-
+	catch(error=>{
+		cogoToast.error(getFormError(error, 'Notification could not be loaded.'));
 	});
-
-	this.handleOpen();
 }
 
 deleteIconOnClick=(id)=>{
@@ -226,7 +231,7 @@ EditNotification=()=>{
 	const errors = {};
 	if (!author_name.trim()) errors.author_name = 'Enter the author name.';
 	if (!msg_title.trim()) errors.msg_title = 'Enter a message title.';
-	if (!msg_body.trim()) errors.msg_body = 'Enter your message.';
+	if (!hasRichTextContent(msg_body)) errors.msg_body = 'Enter your message.';
 	this.setState({errors, formError: ''});
 	if (Object.keys(errors).length) return;
 
@@ -268,13 +273,17 @@ EditNotification=()=>{
             },
             {
                 name: 'Title',
-                selector: 'msg_title',
+                selector: row => row.msg_title,
                 sortable: true,
-            },
-            {
-                name: 'Message',
-                selector: 'msg_body',
-                sortable: true,
+                cell: row => (
+					<Link
+						to={`/admin/notification/${row.id}`}
+						state={{backTo: '/admin/send_notification'}}
+						className="notification-table-title"
+					>
+						{row.msg_title}
+					</Link>
+				),
             },
             {
                 name: 'Date',
@@ -345,8 +354,7 @@ EditNotification=()=>{
 			      </div>
 			      <div className="form-group">
 			        <label htmlFor="database-body">Message Body :</label>
-			        <textarea rows="5" className={`form-control ${this.state.errors.msg_body ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.msg_body)} value={msg_body} onChange={(e)=>this.setState({msg_body:e.target.value, errors: {...this.state.errors, msg_body: ''}, formError: ''})} id="database-body">
-			        </textarea>
+					<RichTextEditor id="database-body" value={msg_body} invalid={Boolean(this.state.errors.msg_body)} onChange={(value)=>this.setState({msg_body:value, errors: {...this.state.errors, msg_body: ''}, formError: ''})}/>
 					{this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
@@ -387,9 +395,9 @@ EditNotification=()=>{
 			      </div>
 			      <div className="form-group">
 			        <label htmlFor="email-body">Message Body :</label>
-			        <textarea rows="5" className={`form-control ${this.state.errors.msg_body ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.msg_body)} value={msg_body} onChange={(e)=>this.setState({msg_body:e.target.value, errors: {...this.state.errors, msg_body: ''}, formError: ''})} id="email-body">
+			        <textarea rows="5" className={`form-control ${this.state.errors.email_body ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.email_body)} value={this.state.email_body} onChange={(e)=>this.setState({email_body:e.target.value, errors: {...this.state.errors, email_body: ''}, formError: ''})} id="email-body">
 			        </textarea>
-					{this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
+					{this.state.errors.email_body && <p className="field-error" role="alert">{this.state.errors.email_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
 			      <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
@@ -433,7 +441,7 @@ EditNotification=()=>{
                         <textarea value={msg_title} aria-invalid={Boolean(this.state.errors.msg_title)} onChange={(e)=>this.setState({msg_title:e.target.value, errors: {...this.state.errors, msg_title: ''}, formError: ''})} className={`form-control form-control-sm ${this.state.errors.msg_title ? 'is-invalid' : ''}`} type="text"/>
 						{this.state.errors.msg_title && <p className="field-error" role="alert">{this.state.errors.msg_title}</p>}
                          <label className="form-label"><b>Message Body</b></label>
-                        <textarea value={msg_body} aria-invalid={Boolean(this.state.errors.msg_body)} onChange={(e)=>this.setState({msg_body:e.target.value, errors: {...this.state.errors, msg_body: ''}, formError: ''})} className={`form-control form-control-sm ${this.state.errors.msg_body ? 'is-invalid' : ''}`} type="text"/>
+                        <RichTextEditor id="notification-edit-body" value={msg_body} invalid={Boolean(this.state.errors.msg_body)} onChange={(value)=>this.setState({msg_body:value, errors: {...this.state.errors, msg_body: ''}, formError: ''})}/>
 						{this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
 						{this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
                         

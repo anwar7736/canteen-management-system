@@ -24,6 +24,7 @@ class API {
 	static GetAdminNotification  = this.baseURL + "GetAdminNotificationByUser";
 	static GetSelfNotification  = this.baseURL + "GetSelfCreatedNotification";
 	static SetReadStatus  = this.baseURL + "SetReadStatus";
+	static GetNotificationDetail = this.baseURL + "GetNotificationDetail/";
 	static OrderDailyMeal  = this.baseURL + "OrderDailyMeal";
 	static GetTodayOrderInfo  = this.baseURL + "GetTodayOrderInfo";
 	static ChangeOrderedMeal  = this.baseURL + "ChangeOrderedMeal";

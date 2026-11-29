@@ -6,6 +6,7 @@ import {Navigate} from 'react-router-dom';
 import {Link} from "react-router-dom";
 import Axios from 'axios';
 import ResponsiveDataTable from './ResponsiveDataTable';
+import formatBanglaTime from '../utils/formatBanglaTime';
 
 class DailyMealItem extends React.Component{
 	state = {
@@ -57,7 +58,7 @@ class DailyMealItem extends React.Component{
  	return(
  		<Fragment>
 			<div className="mt-3 animated zoomIn w-100" style={{marginBottom:'100px'}}>
- 					 <h5 className="text-danger"><marquee scrollAmount="5">বিঃদ্রঃ প্রতিদিন দুপুরের খাবার <span>{lunch_expiry_time}</span>-এর মধ্যে এবং রাতের খাবার <span>{dinner_expiry_time}</span>-এর মধ্যে সংগ্রহ করতে হবে।</marquee></h5><br/>
+			<h5 className="text-danger"><marquee scrollAmount="5">বিঃদ্রঃ প্রতিদিন দুপুরের খাবার <span>{formatBanglaTime(lunch_expiry_time)}</span>-এর মধ্যে এবং রাতের খাবার <span>{formatBanglaTime(dinner_expiry_time)}</span>-এর মধ্যে সংগ্রহ করতে হবে।</marquee></h5><br/>
  					 <center>
 	 					<h6 className="text-muted">দুপুরের খাবারের মূল্যঃ <span className="text-danger">{lunch_rate_bangla}</span></h6><br/>
 	 					<h6 className="text-muted">রাতের খাবারের মূল্যঃ <span className="text-success">{dinner_rate_bangla}</span></h6><br/>

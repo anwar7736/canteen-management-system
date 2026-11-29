@@ -19,6 +19,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
 use App\Mail\VerificationMail;
 use App\Mail\TenantSignupVerificationMail;
 use App\Mail\MemberSignupVerificationMail;
@@ -36,6 +37,51 @@ class ApiAuthTest extends TestCase
         $token = $user->createToken('test', ['user'])->plainTextToken;
 
         $this->withToken($token)->getJson('/api/all_members')->assertForbidden();
+    }
+
+    public function test_notification_details_are_available_to_the_author_and_recipient_only(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Notification Details Canteen',
+            'slug' => 'notification-details-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+
+        $author = $this->createUser('admin', 'notification-author');
+        $recipient = $this->createUser('user', 'notification-recipient');
+        $otherUser = $this->createUser('user', 'notification-other');
+        $notificationId = DB::table('notifications')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'author_id' => $author->id,
+            'author_name' => $author->name,
+            'msg_title' => 'Service update',
+            'msg_body' => '<p>Kitchen closes early.</p>',
+            'create_date' => '2026-11-29',
+            'create_time' => '12:00:00',
+        ]);
+        DB::table('notification_details')->insert([
+            'tenant_id' => $tenant->id,
+            'notification_id' => $notificationId,
+            'user_id' => $recipient->id,
+            'status' => 'Unread',
+            'create_date' => '2026-11-29',
+            'create_time' => '12:00:00',
+        ]);
+
+        foreach ([$author, $recipient] as $user) {
+            Sanctum::actingAs($user, [$user->role]);
+            $this->withHeader('X-Tenant-Slug', $tenant->slug)
+                ->getJson('/api/GetNotificationDetail/'.$notificationId)
+                ->assertOk()
+                ->assertJsonPath('notification_id', $notificationId)
+                ->assertJsonPath('msg_body', '<p>Kitchen closes early.</p>');
+        }
+
+        Sanctum::actingAs($otherUser, ['user']);
+        $this->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/GetNotificationDetail/'.$notificationId)
+            ->assertForbidden();
     }
 
     public function test_user_login_issues_a_sanctum_token_and_cannot_access_admin_routes(): void

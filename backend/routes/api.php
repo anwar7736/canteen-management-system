@@ -126,6 +126,7 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'owned.api'])->group(functio
     Route::get('/RestoreTodayOrderedMeal/{order_id}', [OrderMealController::class, 'RestoreTodayOrderedMeal']);
     Route::get('/GetMealByOrderId/{order_id}', [DayWiseMealController::class, 'GetMealByOrderId']);
     Route::post('/SendMessage', [NotificationController::class, 'InsertNotification']);
+    Route::get('/GetNotificationDetail/{notificationId}', [NotificationController::class, 'GetNotificationDetail']);
     Route::get('/GetAdminNotificationByUser/{user_id}', [NotificationController::class, 'GetAdminNotificationByUser']);
     Route::get('/GetSelfCreatedNotification/{user_id}', [NotificationController::class, 'GetSelfCreatedNotification']);
     Route::get('/CountLastestNotification/{user_id}', [NotificationController::class, 'CountLastestNotification']);
