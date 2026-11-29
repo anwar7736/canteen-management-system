@@ -347,7 +347,6 @@ class CustomerPage extends Component {
                 <Modal centered scrollable={true} show={this.state.addNewModal} onHide={this.modalClose}>
                         <Modal.Header>
                             <h5 className="text-danger">{this.state.headerTitle}</h5>
-                            <a style={{textDecoration:'none', cursor:'pointer'}} title="Close" className="btn-lg" onClick={this.modalClose}>&times;</a>
                         </Modal.Header>
                         <Modal.Body>
                             <Form onSubmit={this.SubmitForm}>
