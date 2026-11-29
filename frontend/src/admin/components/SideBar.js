@@ -31,6 +31,7 @@ class SideBar extends Component {
             redirectStatus: false,
             countLatest: '',
             user_id: '',
+            shopLogo: '',
         };
     }
 
@@ -38,15 +39,23 @@ class SideBar extends Component {
         if (!localStorage.getItem('login')) return;
 
         const user_id = localStorage.getItem('id');
-        this.setState({user_id});
+        this.setState({
+            user_id,
+            shopLogo: localStorage.getItem('shop_logo') || '',
+        });
         Axios.get(API.CountLastest + user_id)
             .then((res) => this.setState({countLatest: res.data}))
             .catch((error) => console.error('Unable to load admin notifications:', error));
 
         Axios.get(API.GetShopName)
             .then((response) => {
-                if (response.data?.[0]?.shop_name) {
-                    localStorage.setItem('shop_name', response.data[0].shop_name);
+                const profile = response.data?.[0];
+                if (profile?.shop_name) {
+                    localStorage.setItem('shop_name', profile.shop_name);
+                }
+                if (profile?.shop_logo) {
+                    localStorage.setItem('shop_logo', profile.shop_logo);
+                    this.setState({shopLogo: profile.shop_logo});
                 }
             })
             .catch((error) => console.error('Unable to load canteen name:', error));
@@ -76,7 +85,7 @@ class SideBar extends Component {
     };
 
     render() {
-        const {countLatest, sideNav, redirectStatus} = this.state;
+        const {countLatest, sideNav, redirectStatus, shopLogo} = this.state;
         const isAuthenticated = Boolean(localStorage.getItem('login'));
         const shopName = localStorage.getItem('shop_name') || 'Canteen workspace';
 
@@ -93,7 +102,9 @@ class SideBar extends Component {
             <Fragment>
                 <aside className={`admin-sidebar ${sideNav ? 'is-open' : ''}`} aria-label="Admin navigation">
                     <div className="brand-lockup">
-                        <div className="brand-mark">C</div>
+                        <div className="brand-mark">
+                            {shopLogo ? <img src={shopLogo} alt="" className="h-8 w-8 rounded-xl object-cover"/> : 'C'}
+                        </div>
                         <div className="min-w-0">
                             <div className="brand-title">CanteenOS</div>
                             <div className="brand-subtitle">Management workspace</div>

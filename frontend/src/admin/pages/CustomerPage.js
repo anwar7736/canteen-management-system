@@ -242,7 +242,7 @@ class CustomerPage extends Component {
     }
 
     printToken=(id)=>{
-        Axios.get(API.GetUserProfile + id)
+        Axios.get(API.ViewMember + id)
         .then(response=>{
             if(response.status==200)
             {
@@ -259,7 +259,7 @@ class CustomerPage extends Component {
             }
         })
         .catch(error=>{
-
+            cogoToast.error(getFormError(error));
         })
     }
 
