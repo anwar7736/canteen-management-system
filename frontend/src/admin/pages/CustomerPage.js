@@ -36,6 +36,7 @@ class CustomerPage extends Component {
             submitBtnText : '',
             isDisabled : true,
             previewImg : '',
+            tokenPhoto : '',
             redirectStatus : false,
             mainDiv : '',
             token_view : 'd-none',
@@ -74,6 +75,7 @@ class CustomerPage extends Component {
             password : '',
             photo : '',
             previewImg : '',
+            tokenPhoto : '',
             address : '',
             status : 'active',
             role : 'user',
@@ -249,7 +251,7 @@ class CustomerPage extends Component {
                     token_no : response.data['token_no'],
                     email : response.data['email'],
                     phone : response.data['phone'],
-                    previewImg : response.data['photo'],
+                    tokenPhoto : response.data['photo'],
                     reg_date : response.data['reg_date']
 
                 })
@@ -262,7 +264,9 @@ class CustomerPage extends Component {
     }
 
 	imgCellFormat=(cell)=>{
-		return <img className="table-cell-img" src={cell} alt="Customer profile" />
+		return cell
+			? <img className="table-cell-img" src={cell} alt="Customer profile" />
+			: <span className="table-cell-avatar-placeholder" aria-label="No profile picture">—</span>;
 	}
 
     RedirectToLogin=()=>{
@@ -281,7 +285,7 @@ class CustomerPage extends Component {
     render() {
 
 		const allData = this.state.Data;
-        const {name, mainDiv, token_view, reg_date, username, password, token_no, email, phone, role, status, address, photo, previewImg} = this.state;
+        const {name, mainDiv, token_view, reg_date, username, password, token_no, email, phone, role, status, address, photo, previewImg, tokenPhoto} = this.state;
 		const columns = [
          {name: 'Profile Picture', selector: row => row.photo, cell: row => this.imgCellFormat(row.photo), sortable: false},
 		 {name: 'Token No.', selector: row => row.token_no, sortable: true},
@@ -401,7 +405,7 @@ class CustomerPage extends Component {
                                     <Form.Label>Profile Picture</Form.Label>
                                     <Form.Control onChange={this.onPhotoChange} isInvalid={Boolean(this.state.errors.picture || this.state.errors.photo)} aria-invalid={Boolean(this.state.errors.picture || this.state.errors.photo)} type="file" />
                                     {(this.state.errors.picture || this.state.errors.photo) && <Form.Control.Feedback type="invalid">{this.state.errors.picture || this.state.errors.photo}</Form.Control.Feedback>}
-                                    <img className={previewImg + " mt-3"} src={photo} width="100" height="100"/>
+                                    {photo && <img className={`${previewImg} mt-3`} src={photo} width="100" height="100" alt="Profile preview"/>}
                                 </Form.Group>
 
                                 {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
@@ -420,7 +424,7 @@ class CustomerPage extends Component {
                      <div className={token_view + " container token_preview card mt-4 col-lg-4 col-md-5 col-sm-8 col-xs-8"}>
                         <div className="token_section">
                             <h3 className="text-success text-center m-3"><b>CANTEEN <br/>MANAGEMENT SYSTEM</b></h3><hr/>
-                            <img src={previewImg} className="prevIMG"/>
+                            {tokenPhoto && <img src={tokenPhoto} className="prevIMG" alt="Customer profile"/>}
                             <hr/>
                                 <h5 className=""><b className="text-muted">Name :</b> <span className="text-muted">{name}</span></h5>
                                 <h5 className=""><b className="text-muted">Email :</b> <span className="text-muted">{email}</span></h5>

@@ -63,9 +63,9 @@ class DailyMealItem extends React.Component{
 					lunch_expiry_time: res.data[0].lunch_expiry_time,
 					dinner_expiry_time: res.data[0].dinner_expiry_time,
 					lunch_rate: res.data[0].lunch_rate,
-					lunch_rate_bangla: res.data[0].lunch_rate_bangla,
+					lunch_rate_bangla: res.data[0].lunch_rate_bangla || '',
 					dinner_rate: res.data[0].dinner_rate,
-					dinner_rate_bangla: res.data[0].dinner_rate_bangla,
+					dinner_rate_bangla: res.data[0].dinner_rate_bangla || '',
 					meal_rate_id : res.data[0].id,
 				});
 			}
@@ -81,8 +81,12 @@ class DailyMealItem extends React.Component{
 		const errors = {};
 		if (!lunch_expiry_time) errors.lunch_expiry_time = 'Choose the lunch deadline.';
 		if (!dinner_expiry_time) errors.dinner_expiry_time = 'Choose the dinner deadline.';
-		if (!lunch_rate || !lunch_rate_bangla) errors.lunch_rate = 'Enter both lunch meal rates.';
-		if (!dinner_rate || !dinner_rate_bangla) errors.dinner_rate = 'Enter both dinner meal rates.';
+		if (lunch_rate === '' || !Number.isFinite(Number(lunch_rate)) || Number(lunch_rate) < 0) {
+			errors.lunch_rate = 'Enter a valid lunch meal rate.';
+		}
+		if (dinner_rate === '' || !Number.isFinite(Number(dinner_rate)) || Number(dinner_rate) < 0) {
+			errors.dinner_rate = 'Enter a valid dinner meal rate.';
+		}
 		this.setState({errors, formError: ''});
 		if (Object.keys(errors).length) return;
 			this.setState({submittingRate: true});
@@ -222,7 +226,7 @@ class DailyMealItem extends React.Component{
 						<button className="btn btn-info btn-sm" onClick={this.handleOpen}>মিল রেট পরিবর্তন করুন</button>
 					</center>
 					<h4 className="text-center text-danger mt-4">প্রতিদিনের খাবারের মেন্যুসমূহ নিচে দেওয়া হলঃ-</h4><br/>
-					<div className="col-md-10 offset-md-1">
+					<div className="w-100">
 						<ResponsiveDataTable columns={menuColumns} data={menuRows} keyField="id" paginationPerPage={7} />
 					</div>
 			</div>
@@ -239,15 +243,17 @@ class DailyMealItem extends React.Component{
                         <input value={dinner_expiry_time} onChange={(e)=>this.setState({dinner_expiry_time:e.target.value, errors:{...this.state.errors,dinner_expiry_time:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.dinner_expiry_time ? 'is-invalid':''}`} type="time"/>
                         {this.state.errors.dinner_expiry_time && <p className="field-error" role="alert">{this.state.errors.dinner_expiry_time}</p>}
                          <label className="form-label"><b>দুপুরের খাবারের মূল্যঃ</b></label>
-                        <input value={lunch_rate} onChange={(e)=>this.setState({lunch_rate:e.target.value, errors:{...this.state.errors,lunch_rate:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.lunch_rate ? 'is-invalid':''}`} type="number" min="0"/><br/>
-                        <label className="form-label"><b>দুপুরের খাবারের মূল্যঃ (বাংলা)</b></label>
-                        <input value={lunch_rate_bangla} onChange={(e)=>this.setState({lunch_rate_bangla:e.target.value, errors:{...this.state.errors,lunch_rate:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.lunch_rate ? 'is-invalid':''}`} type="text"/><br/>
-                        <label className="form-label"><b>রাতের খাবারের মূল্যঃ</b></label>
-                        <input value={dinner_rate} onChange={(e)=>this.setState({dinner_rate:e.target.value, errors:{...this.state.errors,dinner_rate:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.dinner_rate ? 'is-invalid':''}`} type="number" min="0"/><br/>
-                        <label className="form-label"><b>রাতের খাবারের মূল্যঃ (বাংলা)</b></label>
-                        <input value={dinner_rate_bangla} onChange={(e)=>this.setState({dinner_rate_bangla:e.target.value, errors:{...this.state.errors,dinner_rate:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.dinner_rate ? 'is-invalid':''}`} type="text"/><br/>
-                        {this.state.errors.lunch_rate && <p className="field-error" role="alert">{this.state.errors.lunch_rate}</p>}
-                        {this.state.errors.dinner_rate && <p className="field-error" role="alert">{this.state.errors.dinner_rate}</p>}
+                         <input value={lunch_rate} onChange={(e)=>this.setState({lunch_rate:e.target.value, errors:{...this.state.errors,lunch_rate:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.lunch_rate ? 'is-invalid':''}`} type="number" min="0" aria-invalid={Boolean(this.state.errors.lunch_rate)}/>
+                         {this.state.errors.lunch_rate && <p className="field-error" role="alert">{this.state.errors.lunch_rate}</p>}
+                         <label className="form-label"><b>দুপুরের খাবারের মূল্যঃ (বাংলা, ঐচ্ছিক)</b></label>
+                         <input value={lunch_rate_bangla} onChange={(e)=>this.setState({lunch_rate_bangla:e.target.value, errors:{...this.state.errors,lunch_rate_bangla:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.lunch_rate_bangla ? 'is-invalid':''}`} type="text" aria-invalid={Boolean(this.state.errors.lunch_rate_bangla)}/>
+                         {this.state.errors.lunch_rate_bangla && <p className="field-error" role="alert">{this.state.errors.lunch_rate_bangla}</p>}
+                         <label className="form-label"><b>রাতের খাবারের মূল্যঃ</b></label>
+                         <input value={dinner_rate} onChange={(e)=>this.setState({dinner_rate:e.target.value, errors:{...this.state.errors,dinner_rate:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.dinner_rate ? 'is-invalid':''}`} type="number" min="0" aria-invalid={Boolean(this.state.errors.dinner_rate)}/>
+                         {this.state.errors.dinner_rate && <p className="field-error" role="alert">{this.state.errors.dinner_rate}</p>}
+                         <label className="form-label"><b>রাতের খাবারের মূল্যঃ (বাংলা, ঐচ্ছিক)</b></label>
+                         <input value={dinner_rate_bangla} onChange={(e)=>this.setState({dinner_rate_bangla:e.target.value, errors:{...this.state.errors,dinner_rate_bangla:''}, formError:''})} className={`form-control form-control-sm ${this.state.errors.dinner_rate_bangla ? 'is-invalid':''}`} type="text" aria-invalid={Boolean(this.state.errors.dinner_rate_bangla)}/>
+                         {this.state.errors.dinner_rate_bangla && <p className="field-error" role="alert">{this.state.errors.dinner_rate_bangla}</p>}
                         {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
                     </Modal.Body>
                     <Modal.Footer>

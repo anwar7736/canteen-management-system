@@ -56,7 +56,7 @@ class DailyMealItem extends React.Component{
 	const menuRows = data.map((item, index)=>({...item, serial: index + 1}));
  	return(
  		<Fragment>
- 			<div className="mt-3 animated zoomIn" style={{marginBottom:'100px'}}>
+			<div className="mt-3 animated zoomIn w-100" style={{marginBottom:'100px'}}>
  					 <h5 className="text-danger"><marquee scrollAmount="5">বিঃদ্রঃ প্রতিদিন দুপুরের খাবার <span>{lunch_expiry_time}</span>-এর মধ্যে এবং রাতের খাবার <span>{dinner_expiry_time}</span>-এর মধ্যে সংগ্রহ করতে হবে।</marquee></h5><br/>
  					 <center>
 	 					<h6 className="text-muted">দুপুরের খাবারের মূল্যঃ <span className="text-danger">{lunch_rate_bangla}</span></h6><br/>
@@ -64,7 +64,7 @@ class DailyMealItem extends React.Component{
  					</center>
  					<h3 className="text-center text-success mt-4">প্রতিদিনের খাবারের মেন্যুসমূহ নিচে দেওয়া হলঃ-</h3><br/>
  					<h6 className="text-center text-danger">প্রয়োজন অনুসারে এই তালিকা পরিবর্তন হতে পারে</h6><br/>
-					<div className="col-md-10 offset-md-1">
+					<div className="w-100">
 						<ResponsiveDataTable columns={menuColumns} data={menuRows} keyField="id" paginationPerPage={7} />
  					</div>
  			</div>

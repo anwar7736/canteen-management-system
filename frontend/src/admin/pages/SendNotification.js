@@ -303,7 +303,7 @@ EditNotification=()=>{
  		<Fragment>
  		<SideBar title="Send Notification">
 			<div className="animated zoomIn">
-				<div className="container-fluid m-4">
+				<div className="container-fluid p-3 p-md-4">
 			<h4 className="text-danger"><center>Send Notification</center></h4>
 			<hr/>
 			  <div className="notification-tabs" role="tablist" aria-label="Notification delivery method">

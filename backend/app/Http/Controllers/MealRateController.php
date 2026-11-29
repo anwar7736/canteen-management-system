@@ -15,23 +15,26 @@ class MealRateController extends Controller
 
     public function ChangeMealRate(Request $req)
     {
-        $id = $req->id;
-        $lunch_time  = $req->lunch_expiry_time;
-        $dinner_time  = $req->dinner_expiry_time;
-        $lunch_rate  = (int)$req->lunch_rate;
-        $lunch_rate_bangla  = $req->lunch_rate_bangla;
-        $dinner_rate = (int)$req->dinner_rate;
-        $dinner_rate_bangla = $req->dinner_rate_bangla;
-        $total_rate  = $lunch_rate + $dinner_rate;
+        $validated = $req->validate([
+            'id' => ['required', 'integer'],
+            'lunch_expiry_time' => ['required', 'string', 'max:255'],
+            'dinner_expiry_time' => ['required', 'string', 'max:255'],
+            'lunch_rate' => ['required', 'integer', 'min:0'],
+            'lunch_rate_bangla' => ['nullable', 'string'],
+            'dinner_rate' => ['required', 'integer', 'min:0'],
+            'dinner_rate_bangla' => ['nullable', 'string'],
+        ]);
+        $lunch_rate = $validated['lunch_rate'];
+        $dinner_rate = $validated['dinner_rate'];
         date_default_timezone_set("Asia/Dhaka");
-        $meal_rate = MealRate::find($id);
-        $meal_rate->lunch_expiry_time = $lunch_time;
-        $meal_rate->dinner_expiry_time = $dinner_time;
+        $meal_rate = MealRate::findOrFail($validated['id']);
+        $meal_rate->lunch_expiry_time = $validated['lunch_expiry_time'];
+        $meal_rate->dinner_expiry_time = $validated['dinner_expiry_time'];
         $meal_rate->lunch_rate = $lunch_rate;
-        $meal_rate->lunch_rate_bangla = $lunch_rate_bangla;
+        $meal_rate->lunch_rate_bangla = $validated['lunch_rate_bangla'] ?? '';
         $meal_rate->dinner_rate = $dinner_rate;
-        $meal_rate->dinner_rate_bangla = $dinner_rate_bangla;
-        $meal_rate->total_rate = $total_rate;
+        $meal_rate->dinner_rate_bangla = $validated['dinner_rate_bangla'] ?? '';
+        $meal_rate->total_rate = $lunch_rate + $dinner_rate;
         $result = $meal_rate->save();
         return $result;
     }

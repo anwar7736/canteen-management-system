@@ -10,6 +10,7 @@ use App\Models\TenantSignupVerification;
 use App\Models\TenantSubscription;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
+use App\Models\MealRate;
 use App\Models\User;
 use App\Http\Controllers\OrderMealController;
 use App\Tenancy\TenantContext;
@@ -966,6 +967,46 @@ class ApiAuthTest extends TestCase
         $this->assertEquals(25, $summary['total_payment']);
         $this->assertEquals(90, $summary['give']);
         $this->assertEquals(0, $summary['take']);
+    }
+
+    public function test_meal_rate_bangla_labels_are_optional_and_blank_values_persist_safely(): void
+    {
+        $admin = $this->createUser('admin', 'optional-meal-rate');
+        $tenant = Tenant::findOrFail($admin->tenant_id);
+        app(TenantContext::class)->set($tenant);
+        $mealRate = MealRate::create([
+            'lunch_expiry_time' => '10:00',
+            'dinner_expiry_time' => '17:00',
+            'lunch_rate' => 10,
+            'lunch_rate_bangla' => '১০',
+            'dinner_rate' => 20,
+            'dinner_rate_bangla' => '২০',
+            'total_rate' => 30,
+        ]);
+        $token = $admin->createToken('meal-rate-test', ['admin'])->plainTextToken;
+
+        $response = $this->withHeaders([
+            'X-Tenant-Slug' => $tenant->slug,
+            'Authorization' => 'Bearer '.$token,
+        ])->postJson('/api/ChangeMealRate', [
+            'id' => $mealRate->id,
+            'lunch_expiry_time' => '10:30',
+            'dinner_expiry_time' => '17:30',
+            'lunch_rate' => 0,
+            'lunch_rate_bangla' => '',
+            'dinner_rate' => 25,
+            'dinner_rate_bangla' => null,
+        ])->assertOk();
+
+        $this->assertSame(1, $response->json());
+        $this->assertDatabaseHas('meal_rates', [
+            'id' => $mealRate->id,
+            'lunch_rate' => 0,
+            'lunch_rate_bangla' => '',
+            'dinner_rate' => 25,
+            'dinner_rate_bangla' => '',
+            'total_rate' => 25,
+        ]);
     }
 
     private function assertStatementTotals(

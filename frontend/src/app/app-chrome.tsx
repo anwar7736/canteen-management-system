@@ -230,9 +230,15 @@ export default function AppChrome() {
         {dark ? '☀' : '☾'}
       </button>
       {panelApp && installedPanelId === panelId && installed === false && (
-        <button type="button" className="install-button" onClick={installApp}>
+        <button
+          type="button"
+          className="install-button"
+          onClick={installApp}
+          aria-label={installLabel}
+          title={installLabel}
+        >
           <span aria-hidden="true">↓</span>
-          <span>{installLabel}</span>
+          <span className="install-button-label">{installLabel}</span>
         </button>
       )}
     </div>

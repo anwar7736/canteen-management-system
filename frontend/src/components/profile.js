@@ -121,29 +121,29 @@ class Profile extends Component {
         return (
             <Fragment>
                 <div className="container card mt-4 col-lg-5 col-md-5 col-sm-8 col-xs-12 animated zoomIn">
-                        <Form onSubmit={this.onUpdateProfile}>
+                        <Form className="profile-form" onSubmit={this.onUpdateProfile}>
                                 <h5 className="text-success text-center m-4"><b>YOUR PROFILE</b></h5><hr/>
-                          <Form.Group controlId="formBasicPassword">
+                          <Form.Group className="mb-3" controlId="formBasicPassword">
                             <Form.Label>Your Name</Form.Label>
                             <Form.Control value={this.state.name} isInvalid={Boolean(this.state.errors.name)} aria-invalid={Boolean(this.state.errors.name)} onChange={(e)=>this.setState({name:e.target.value, errors: {...this.state.errors, name: ''}, formError: ''})} type="text" placeholder="Enter your name" />
                             {this.state.errors.name && <Form.Control.Feedback type="invalid">{this.state.errors.name}</Form.Control.Feedback>}
                           </Form.Group>
-                          <Form.Group controlId="formBasicPassword">
+                          <Form.Group className="mb-3" controlId="formBasicPassword">
                             <Form.Label>Your Username</Form.Label>
                             <Form.Control value={this.state.username} isInvalid={Boolean(this.state.errors.username)} aria-invalid={Boolean(this.state.errors.username)} onChange={(e)=>this.setState({username:e.target.value, errors: {...this.state.errors, username: ''}, formError: ''})} type="text" placeholder="Enter your username" />
                             {this.state.errors.username && <Form.Control.Feedback type="invalid">{this.state.errors.username}</Form.Control.Feedback>}
                           </Form.Group>
-                          <Form.Group controlId="formPassword">
+                          <Form.Group className="mb-3" controlId="formPassword">
                           <Form.Label>Your Email Address</Form.Label>
                             <Form.Control value={this.state.email} isInvalid={Boolean(this.state.errors.email)} aria-invalid={Boolean(this.state.errors.email)} onChange={(e)=>{this.setState({email:e.target.value, errors: {...this.state.errors, email: ''}, formError: ''})}} type="email" placeholder="Enter your valid email address..." />
                             {this.state.errors.email && <Form.Control.Feedback type="invalid">{this.state.errors.email}</Form.Control.Feedback>}
                           </Form.Group>
-                          <Form.Group controlId="formPassword">
+                          <Form.Group className="mb-3" controlId="formPassword">
                           <Form.Label>Your Mobile Number</Form.Label>
                             <Form.Control maxLength="15" value={this.state.phone} isInvalid={Boolean(this.state.errors.phone)} aria-invalid={Boolean(this.state.errors.phone)} onChange={(e)=>{this.setState({phone:e.target.value, errors: {...this.state.errors, phone: ''}, formError: ''})}} type="text" placeholder="Enter your valid mobile number..." />
                             {this.state.errors.phone && <Form.Control.Feedback type="invalid">{this.state.errors.phone}</Form.Control.Feedback>}
                           </Form.Group> 
-                          <Form.Group controlId="formPassword">
+                          <Form.Group className="mb-3" controlId="formPassword">
                           <Form.Label>Your Profile Picture</Form.Label><br/>
                             {this.state.previewImg ? (
                                 <img className="profile-image mb-2" src={this.state.previewImg} alt={`${this.state.name || 'Member'} profile`}/>
@@ -155,13 +155,13 @@ class Profile extends Component {
                             <Form.Control onChange={(e)=> this.setState({photo:e.target.files[0] || '', errors: {...this.state.errors, photo: ''}, formError: ''})} isInvalid={Boolean(this.state.errors.photo)} aria-invalid={Boolean(this.state.errors.photo)} type="file" />
                             {this.state.errors.photo && <Form.Control.Feedback type="invalid">{this.state.errors.photo}</Form.Control.Feedback>}
                           </Form.Group>
-                          <Form.Group controlId="formPassword">
+                          <Form.Group className="mb-3" controlId="formPassword">
                           <Form.Label>Your Current Address</Form.Label>
                             <Form.Control value={this.state.address} isInvalid={Boolean(this.state.errors.address)} aria-invalid={Boolean(this.state.errors.address)} onChange={(e)=>{this.setState({address:e.target.value, errors: {...this.state.errors, address: ''}, formError: ''})}} type="text" placeholder="Enter your current location..." />
                             {this.state.errors.address && <Form.Control.Feedback type="invalid">{this.state.errors.address}</Form.Control.Feedback>}
                           </Form.Group> 
                           {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-                          <Button disabled={this.state.isDisabled} variant="success" className="btn-block" type="submit">
+                          <Button disabled={this.state.isDisabled} variant="success" className="btn-block mt-2" type="submit">
                           {this.state.updateBtn}
                           </Button><br/><br/>
                             <Link to="/">
