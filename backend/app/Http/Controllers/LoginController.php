@@ -145,7 +145,7 @@ class LoginController extends Controller
             $tenantContext = app(TenantContext::class);
             $tenant = $tenantContext->tenant();
             $wasPlatformContext = $tenantContext->isPlatformContext();
-            $tenantContext->clear();
+            $tenantContext->setPlatformContext();
 
             try {
                 $admin = User::create([
@@ -164,6 +164,8 @@ class LoginController extends Controller
                     $tenantContext->set($tenant);
                 } elseif ($wasPlatformContext) {
                     $tenantContext->setPlatformContext();
+                } else {
+                    $tenantContext->clear();
                 }
             }
         }

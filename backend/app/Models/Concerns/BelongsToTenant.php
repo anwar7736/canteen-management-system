@@ -18,9 +18,14 @@ trait BelongsToTenant
                 return;
             }
 
-            $tenantId = app(TenantContext::class)->id();
+            $context = app(TenantContext::class);
+            $tenantId = $context->id();
             if ($tenantId !== null) {
                 $model->setAttribute('tenant_id', $tenantId);
+                return;
+            }
+
+            if ($context->isPlatformContext()) {
                 return;
             }
 
