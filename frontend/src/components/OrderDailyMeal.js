@@ -8,9 +8,19 @@ import {Navigate} from 'react-router-dom';
 import cogoToast from '../utils/cogoToast';
 import {getFieldErrors, getFormError} from '../utils/formValidation';
 
+function getNextMealDate() {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 class UserList extends React.Component{
         state={
             dataTable : [],
+            meal_given_date: getNextMealDate(),
             lunch : '0',
             dinner : '0',
             notes : '',
@@ -20,7 +30,7 @@ class UserList extends React.Component{
             user_id : "",
             token_no : "",
             isDisabled : false,
-            modalTitle : 'Order Today Meal',
+            modalTitle : 'Order Meal',
             btnText : 'Save Order',
             undoBtn : 'd-none',
             yes : false,
@@ -34,31 +44,47 @@ class UserList extends React.Component{
          const user_id = localStorage.getItem('id');
          const token_no = localStorage.getItem('token_no');
          const name = localStorage.getItem('name');
-         this.setState({user_id : user_id, token_no : token_no, name: name});
-
-         Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no)
-         .then(response=>{
-            if(response.status == 200 && response.data.length!==0)
-            {
-                 this.setState({dataTable : response.data, isDisabled : true});
-            }
-            else {
-                 this.setState({isDisabled : false});
-            }
-         })
-         .catch(error=>{
-             this.setState({isDisabled : false});
-            
-
+         this.setState({user_id : user_id, token_no : token_no, name: name}, () => {
+             this.loadOrdersForDate(this.state.meal_given_date);
          });
      }
 
+    loadOrdersForDate=(date)=>{
+         const {user_id, token_no} = this.state;
+         Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date}})
+         .then(response=>{
+          if (this.state.meal_given_date !== date) return;
+             this.setState({
+                 dataTable: response.data,
+                 isDisabled: response.data.length !== 0,
+             });
+         })
+         .catch(error=>{
+          if (this.state.meal_given_date !== date) return;
+          this.setState({dataTable: [], isDisabled : false});
+         });
+     }
+
+    onMealDateChange=(event)=>{
+        const meal_given_date = event.target.value;
+        this.setState({
+            meal_given_date,
+            errors: {...this.state.errors, meal_given_date: ''},
+            formError: '',
+        }, () => {
+            if (meal_given_date) this.loadOrdersForDate(meal_given_date);
+            else this.setState({dataTable: [], isDisabled: false});
+        });
+    }
+
     onSubmitHandler=()=>
     {
-        const {lunch, dinner, notes, editID, yes, user_id, token_no} = this.state;
+        const {lunch, dinner, notes, editID, yes, user_id, token_no, meal_given_date} = this.state;
         const errors = {};
         const lunchQuantity = Number(lunch);
         const dinnerQuantity = Number(dinner);
+        if (!meal_given_date) errors.meal_given_date = 'Choose a meal date.';
+        else if (meal_given_date < getNextMealDate()) errors.meal_given_date = 'Choose tomorrow or a later date.';
         if (lunchQuantity === 0 && dinnerQuantity === 0) errors.meal = 'Choose at least one meal quantity.';
         if (!Number.isInteger(lunchQuantity) || lunchQuantity < 0 || lunchQuantity > 5) errors.lunch = 'Enter a whole number from 0 to 5.';
         if (!Number.isInteger(dinnerQuantity) || dinnerQuantity < 0 || dinnerQuantity > 5) errors.dinner = 'Enter a whole number from 0 to 5.';
@@ -73,13 +99,14 @@ class UserList extends React.Component{
             myOrder.append('dinner', Number(dinner));
             myOrder.append('parcel', Number(yes));
             myOrder.append('notes', notes);
+            myOrder.append('meal_given_date', meal_given_date);
             Axios.post(API.OrderDailyMeal, myOrder)
             .then(response=>{
                     if(response.status==200 && response.data==1)
                     {
                          this.resetForm();
                          this.handleClose();
-                         cogoToast.success('Your today order placed successfully');
+                         cogoToast.success('Your meal order placed successfully');
                          this.componentDidMount();
 
                     }
@@ -110,7 +137,7 @@ class UserList extends React.Component{
                     if(response.status==200 && response.data==1)
                     {
                          this.handleClose();
-                         cogoToast.success('Today order updated successfully');
+                         cogoToast.success('Meal order updated successfully');
                          this.componentDidMount();
 
                     }
@@ -133,7 +160,7 @@ class UserList extends React.Component{
      }
     }
     resetForm=()=>{
-        this.setState({ lunch : '0', dinner : '0', yes : false, no : true, notes: '', btnText : 'Save Order', modalTitle : 'Order Today Meal', editID : '', deleteID : '', errors: {}, formError: '', saving: false});
+        this.setState({ lunch : '0', dinner : '0', yes : false, no : true, notes: '', btnText : 'Save Order', modalTitle : 'Order Meal', editID : '', deleteID : '', errors: {}, formError: '', saving: false});
     }
 
     handleClose=()=>{
@@ -198,11 +225,17 @@ class UserList extends React.Component{
 
     editIconOnClick=(id)=>{
        this.handleOpen();
-       this.setState({editID:id, modalTitle : 'Update Today Order', btnText : 'Update Order'})
+       this.setState({editID:id, modalTitle : 'Update Meal Order', btnText : 'Update Order'})
        const{user_id, token_no} = this.state;
-       Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no)
+       Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date: this.state.meal_given_date}})
                  .then(response=>{
-                         if(response.data[0].is_parcel==="Yes")
+                         const order = response.data[0];
+                         if (!order) {
+                            this.handleClose();
+                            cogoToast.error('The selected meal order could not be loaded.');
+                            return;
+                         }
+                         if(order.is_parcel==="Yes")
                          {
                             this.setState({yes : true, no : false});
                          }
@@ -210,9 +243,10 @@ class UserList extends React.Component{
                              this.setState({yes : false, no : true});
                          }
                          this.setState({
-                            lunch: response.data[0].lunch,
-                            dinner: response.data[0].dinner,
-                            notes : response.data[0].notes,
+                            lunch: order.lunch,
+                            dinner: order.dinner,
+                            notes : order.notes,
+                            meal_given_date: order.meal_given_date,
                         })
                  })
                  .catch(error=>{
@@ -221,10 +255,7 @@ class UserList extends React.Component{
 
     }
  render(){
-    const date = new Date();
-    const {lunch, dinner, notes, yes, no, btnText, show, name, token_no, isDisabled, undoBtn} = this.state;
-
-    const order_date = date.getDate() + "-" + date.getMonth() + "-" + date.getFullYear();
+    const {lunch, dinner, notes, yes, no, btnText, show, name, token_no, isDisabled, undoBtn, meal_given_date, editID} = this.state;
 
  	const columns = [
             {
@@ -290,9 +321,9 @@ class UserList extends React.Component{
  	return(
  		<Fragment>
  			 <div className="container-fluid mt-3 animated zoomIn">
-                                            <h3 className="text-danger text-center">Place Your Today Order</h3><br/>
+                                            <h3 className="text-danger text-center">Place Your Meal Order</h3><br/>
                                            <p className= {undoBtn + " text-center text-success"} > <strong>Your today order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
-                                            <center><button onClick={this.handleOpen} className="btn btn-info" disabled={isDisabled}>Order Today Meal</button></center>
+                                            <center><button onClick={this.handleOpen} className="btn btn-info" disabled={isDisabled}>Order Meal</button></center>
                                             <hr className="bg-secondary"/>
                                                 <ResponsiveDataTable
                                                     noHeader={true}
@@ -312,8 +343,17 @@ class UserList extends React.Component{
                         <input value={name} disabled className="form-control form-control-sm" type="text"/> 
                         <label className="form-label "><b>Your Token No</b></label>
                         <input value={token_no} disabled className="form-control form-control-sm" type="text"/>
-                         <label className="form-label"><b>Meal Order Date</b></label>
-                        <input value={order_date} disabled className="form-control form-control-sm" type="text"/><br/>
+                        <label className="form-label"><b>Meal Order Date</b></label>
+                        <input
+                           value={meal_given_date}
+                           onChange={this.onMealDateChange}
+                           disabled={Boolean(editID)}
+                           min={getNextMealDate()}
+                           className={`form-control form-control-sm ${this.state.errors.meal_given_date ? 'is-invalid' : ''}`}
+                           type="date"
+                           required
+                        />
+                        {this.state.errors.meal_given_date && <p className="field-error" role="alert">{this.state.errors.meal_given_date}</p>}
                         <label className="form-label"><b>Meal quantities</b></label>
                         <div className="meal-quantity-grid">
                             <div className="meal-quantity-field">

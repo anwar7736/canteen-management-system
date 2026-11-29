@@ -75,6 +75,13 @@ function ResponsiveDataTable({columns = [], data = [], paginationPerPage = 5, ..
             );
         },
     })), [columns]);
+    const mobileColumns = columns.filter((column) => column.omit !== true);
+    const mobileActionColumns = mobileColumns.filter((column) =>
+        column.cell && ['action', 'actions', 'delete', 'edit'].includes(
+            String(column.name || '').trim().toLowerCase()
+        )
+    );
+    const mobileDataColumns = mobileColumns.filter((column) => !mobileActionColumns.includes(column));
 
     function exportCsv() {
         const lines = [
@@ -169,7 +176,7 @@ function ResponsiveDataTable({columns = [], data = [], paginationPerPage = 5, ..
                                 <span>Select</span>
                             </label>
                         )}
-                        {columns.filter((column) => column.omit !== true).map((column, columnIndex) => {
+                        {mobileDataColumns.map((column, columnIndex) => {
                             const value = column.cell
                                 ? column.cell(row, rowIndex, column, row[keyField])
                                 : getCellValue(row, column, rowIndex);
@@ -181,6 +188,18 @@ function ResponsiveDataTable({columns = [], data = [], paginationPerPage = 5, ..
                                 </div>
                             );
                         })}
+                        {mobileActionColumns.length > 0 && (
+                            <div className="responsive-data-card-row responsive-data-card-actions" key="actions">
+                                <span className="responsive-data-card-label">Actions</span>
+                                <span className="responsive-data-card-value">
+                                    {mobileActionColumns.map((column, columnIndex) => (
+                                        <React.Fragment key={`${String(column.name || 'action')}-${columnIndex}`}>
+                                            {column.cell(row, rowIndex, column, row[keyField])}
+                                        </React.Fragment>
+                                    ))}
+                                </span>
+                            </div>
+                        )}
                     </article>
                 ))}
                 {filteredRows.length === 0 && (

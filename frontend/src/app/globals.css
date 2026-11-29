@@ -3049,6 +3049,13 @@ body {
     overflow-wrap: anywhere;
   }
 
+  .responsive-data-card-actions .responsive-data-card-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
   .responsive-data-load-more {
     justify-self: center;
     width: 100%;

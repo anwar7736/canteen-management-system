@@ -396,6 +396,80 @@ class ApiAuthTest extends TestCase
             ->assertJsonCount(1);
     }
 
+    public function test_users_can_place_orders_for_selected_future_dates_only(): void
+    {
+        $tenant = Tenant::query()->firstOrFail();
+        $user = $this->createUser('user', 'future-meal-date-member');
+        $plan = SubscriptionPlan::create([
+            'name' => 'Future Meal Date Plan',
+            'slug' => 'future-meal-date-plan',
+            'price' => 100,
+            'currency' => 'BDT',
+            'interval' => 'monthly',
+            'trial_days' => 0,
+            'active' => true,
+        ]);
+        TenantSubscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
+        MealRate::create([
+            'lunch_expiry_time' => '12:00',
+            'dinner_expiry_time' => '18:00',
+            'lunch_rate' => 100,
+            'lunch_rate_bangla' => '১০০',
+            'dinner_rate' => 100,
+            'dinner_rate_bangla' => '১০০',
+            'total_rate' => 200,
+        ]);
+        $futureDate = now('Asia/Dhaka')->addDays(3)->toDateString();
+        $today = now('Asia/Dhaka')->toDateString();
+        $token = $user->createToken('future-meal-date-test', ['user'])->plainTextToken;
+        $order = [
+            'token_no' => (string) $user->token_no,
+            'lunch' => 1,
+            'dinner' => 0,
+            'parcel' => 0,
+            'meal_given_date' => $futureDate,
+        ];
+
+        $this->withToken($token)
+            ->postJson('/api/OrderDailyMeal', $order)
+            ->assertOk();
+
+        $this->assertDatabaseHas('order_meals', [
+            'user_id' => $user->id,
+            'meal_given_date' => $futureDate,
+        ]);
+
+        $orderId = DB::table('order_meals')->where('user_id', $user->id)->value('id');
+        $this->withToken($token)
+            ->postJson('/api/ChangeOrderedMeal', [
+                'order_id' => $orderId,
+                'token_no' => (string) $user->token_no,
+                'lunch' => 0,
+                'dinner' => 1,
+                'parcel' => 0,
+            ])
+            ->assertOk();
+        $this->assertDatabaseHas('order_meals', [
+            'id' => $orderId,
+            'dinner' => 1,
+            'meal_given_date' => $futureDate,
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/GetTodayOrderInfo/'.$user->id.'/'.$user->token_no.'?date='.$futureDate)
+            ->assertOk()
+            ->assertJsonPath('0.meal_given_date', $futureDate);
+
+        $this->withToken($token)
+            ->postJson('/api/OrderDailyMeal', array_merge($order, ['meal_given_date' => $today]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('meal_given_date');
+    }
+
     public function test_platform_admin_can_create_update_and_delete_tenant_users_and_workspaces(): void
     {
         $tenant = Tenant::query()->firstOrFail();

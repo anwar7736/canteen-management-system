@@ -92,6 +92,8 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:u
     Route::get('/LastSevenDaysMealReport/{user_id}', [DashboardController::class, 'LastSevenDaysMealReport']);
 
     Route::get('/GetTodayOrderInfo/{user_id}/{token_no}', [OrderMealController::class, 'GetTodayOrderInfo']);
+    Route::post('/OrderDailyMeal', [OrderMealController::class, 'OrderDailyMeal']);
+    Route::post('/ChangeOrderedMeal', [OrderMealController::class, 'ChangeOrderedMeal']);
 
     Route::get('/GetYearsAndMonths', [MonthlyStatementController::class, 'GetYearsAndMonths']);
     Route::get('/GetAllMonthlyStatement/{token_no}', [MonthlyStatementController::class, 'GetAllMonthlyStatement']);
@@ -171,8 +173,6 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:a
 
     Route::get('/GetTodayAllOrderInfo', [OrderMealController::class, 'GetTodayAllOrderInfo']);
     Route::get('/GetTodayOrderInfoByOrderId/{order_id}', [OrderMealController::class, 'GetTodayOrderInfoByOrderId']);
-    Route::post('/OrderDailyMeal', [OrderMealController::class, 'OrderDailyMeal']);
-    Route::post('/ChangeOrderedMeal', [OrderMealController::class, 'ChangeOrderedMeal']);
     Route::post('/ChangeMealStatus', [OrderMealController::class, 'ChangeMealStatus']);
 
     Route::get('/GetAllMealDetails', [DayWiseMealController::class, 'GetAllMealDetails']);

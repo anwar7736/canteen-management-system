@@ -83,13 +83,19 @@ class OrderMealController extends Controller
     }
     public function OrderDailyMeal(Request $req)
     {
+        $actor = $req->user();
+        $mealDateRules = ['sometimes', 'date_format:Y-m-d'];
+        if ($actor->role === 'user') {
+            $mealDateRules[] = 'after_or_equal:'.now('Asia/Dhaka')->addDay()->toDateString();
+        }
+
         $validated = $req->validate([
             'token_no' => ['required', 'string', 'max:50'],
             'lunch' => ['required', 'integer', 'min:0', 'max:5'],
             'dinner' => ['required', 'integer', 'min:0', 'max:5'],
             'parcel' => ['required', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'meal_given_date' => ['sometimes', 'date_format:Y-m-d'],
+            'meal_given_date' => $mealDateRules,
         ]);
         if ((int) $validated['lunch'] === 0 && (int) $validated['dinner'] === 0) {
             throw ValidationException::withMessages([
@@ -97,7 +103,6 @@ class OrderMealController extends Controller
             ]);
         }
 
-        $actor = $req->user();
         $token_no = $actor->role === 'user' ? (string) $actor->token_no : $validated['token_no'];
         $lunch = (int) $validated['lunch'];
         $dinner = (int) $validated['dinner'];
@@ -109,9 +114,7 @@ class OrderMealController extends Controller
         abort_unless($user, 404, 'The selected member could not be found.');
         $user_id = $user->getKey();
 
-        $meal_given_date = $actor->role === 'admin'
-            ? ($validated['meal_given_date'] ?? now('Asia/Dhaka')->addDay()->toDateString())
-            : now('Asia/Dhaka')->addDay()->toDateString();
+        $meal_given_date = $validated['meal_given_date'] ?? now('Asia/Dhaka')->addDay()->toDateString();
 
         $meal_rates    =  MealRate::first();
         abort_unless($meal_rates, 503, 'Meal rates are not configured.');
@@ -207,9 +210,16 @@ class OrderMealController extends Controller
 
     public function GetTodayOrderInfo(Request $req)
     {
+        $validated = $req->validate([
+            'date' => [
+                'sometimes',
+                'date_format:Y-m-d',
+                'after_or_equal:'.now('Asia/Dhaka')->addDay()->toDateString(),
+            ],
+        ]);
         $user_id = $req->user_id;
         $token_no = $req->token_no;
-        $meal_given_date = now('Asia/Dhaka')->addDay()->toDateString();
+        $meal_given_date = $validated['date'] ?? now('Asia/Dhaka')->addDay()->toDateString();
         $today_order_info = OrderMeal::where([
             'user_id'=>$user_id, 
             'token_no'=>$token_no, 
@@ -275,7 +285,7 @@ class OrderMealController extends Controller
         $orderQuery = OrderMeal::whereKey($order_id);
         if ($actor->role === 'user') {
             $orderQuery
-                ->whereDate('meal_given_date', now('Asia/Dhaka')->addDay()->toDateString())
+                ->whereDate('meal_given_date', '>=', now('Asia/Dhaka')->addDay()->toDateString())
                 ->where('user_id', $actor->getKey());
         }
         $ordered_meal = $orderQuery->firstOrFail();
