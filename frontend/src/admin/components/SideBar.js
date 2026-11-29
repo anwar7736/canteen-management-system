@@ -138,15 +138,6 @@ class SideBar extends Component {
                         >
                             <FontAwesomeIcon icon={faGear}/><span>Settings</span>
                         </NavLink>
-                        {isAuthenticated ? (
-                            <button type="button" className="sidebar-link w-full text-left" onClick={this.Logout}>
-                                <FontAwesomeIcon icon={faPowerOff}/><span>Sign out</span>
-                            </button>
-                        ) : (
-                            <NavLink to="/admin/login" className="sidebar-link">
-                                <FontAwesomeIcon icon={faPowerOff}/><span>Sign in</span>
-                            </NavLink>
-                        )}
                     </nav>
                     <div className="sidebar-footer">
                         <div className="truncate font-semibold text-slate-200">{shopName}</div>
@@ -177,6 +168,15 @@ class SideBar extends Component {
                             Admin
                         </span>
                     </div>
+                    <button
+                        type="button"
+                        className="platform-signout admin-topbar-signout"
+                        onClick={this.Logout}
+                        aria-label="Sign out"
+                    >
+                        <FontAwesomeIcon icon={faPowerOff} aria-hidden="true"/>
+                        <span className="topbar-signout-label">Sign out</span>
+                    </button>
                 </header>
                 <main className="admin-app-main">{this.props.children}</main>
                 {redirectStatus && <Navigate to="/admin/login" replace/>}

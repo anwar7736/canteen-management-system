@@ -10,6 +10,25 @@ import Select2Field from '../../components/Select2Field';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 
+const PAYMENT_MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const PAYMENT_STATUSES = [
+    {value: 'Complete', label: 'Complete'},
+    {value: 'Processing', label: 'Processing'},
+    {value: 'Pending', label: 'Pending'},
+    {value: 'Failed', label: 'Failed'},
+    {value: 'Canceled', label: 'Canceled'},
+    {value: 'Completed', label: 'Completed (legacy)'},
+];
+
+function getPaymentPeriod(year, month) {
+    const monthIndex = PAYMENT_MONTHS.indexOf(month);
+    if (monthIndex < 0 || !year) return '';
+    return `${String(year).padStart(4, '0')}-${String(monthIndex + 1).padStart(2, '0')}`;
+}
 
 class Payment extends React.Component{
         state={
@@ -21,8 +40,7 @@ class Payment extends React.Component{
             show : false,
             editID : '',
             token_no : '',
-            selected_month : '',
-            selected_year : '',
+            payment_period : '',
             payment_status : '',
             amount : '',
             redirectStatus : false,
@@ -56,7 +74,7 @@ class Payment extends React.Component{
         }
 
         clearForm=()=>{
-            this.setState({token_no : '', editID : '', selected_year : '', selected_month : '', payment_status : '', amount : '', errors: {}, formError: ''});
+                this.setState({token_no : '', editID : '', payment_period : '', payment_status : '', amount : '', errors: {}, formError: ''});
             this.componentDidMount();
         }
      
@@ -128,8 +146,7 @@ class Payment extends React.Component{
                  .then(response=>{
                          this.setState({
                             token_no: response.data.token_no,
-                            selected_year: response.data.year,
-                            selected_month: response.data.month,
+                            payment_period: getPaymentPeriod(response.data.year, response.data.month),
                             payment_status: response.data.status,
                             amount: response.data.amount,
                         })
@@ -141,16 +158,17 @@ class Payment extends React.Component{
     }
 
     onSubmitHandler=()=>{
-        const {token_no, editID, selected_year, selected_month, payment_status, amount} = this.state;
+        const {token_no, editID, payment_period, payment_status, amount} = this.state;
         const errors = {};
         if (!token_no.trim()) errors.token_no = 'Enter a token number.';
-        if (!selected_year) errors.selected_year = 'Choose a payment year.';
-        if (!selected_month) errors.selected_month = 'Choose a payment month.';
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(payment_period)) errors.payment_period = 'Choose a valid payment month.';
         if (!payment_status) errors.payment_status = 'Choose a payment status.';
         if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) errors.amount = 'Enter an amount greater than zero.';
         this.setState({errors, formError: ''});
         if (Object.keys(errors).length) return;
 
+        const [selected_year, monthNumber] = payment_period.split('-');
+        const selected_month = PAYMENT_MONTHS[Number(monthNumber) - 1];
         this.setState({btnText: editID ? 'Updating...' : 'Saving...'});
         let formData = new FormData;
         formData.append("token_no", token_no);
@@ -175,7 +193,7 @@ class Payment extends React.Component{
                 }
             })
             .catch(error=>{
-                const fieldErrors = getFieldErrors(error, {year: 'selected_year', month: 'selected_month', status: 'payment_status'});
+                const fieldErrors = getFieldErrors(error, {year: 'payment_period', month: 'payment_period', status: 'payment_status'});
                 this.setState({
                     btnText: 'Save',
                     errors: fieldErrors,
@@ -200,7 +218,7 @@ class Payment extends React.Component{
                     }
                 })
                 .catch(error=>{
-                    const fieldErrors = getFieldErrors(error, {year: 'selected_year', month: 'selected_month', status: 'payment_status'});
+                    const fieldErrors = getFieldErrors(error, {year: 'payment_period', month: 'payment_period', status: 'payment_status'});
                     this.setState({
                         btnText: 'Update',
                         errors: fieldErrors,
@@ -220,12 +238,7 @@ class Payment extends React.Component{
     }
 
  render(){
-    const {from_date, to_date, show, token_no , btnText, amount, selected_year, selected_month, payment_status} = this.state;
-    const years = ["2022", "2021", "2020", "2019", "2018"];
-    const  months = ["January", "February", "March",
-                    "April", "May", "June",
-                     "July", "August", "September",
-                     "October", "November", "December"];
+    const {from_date, to_date, show, token_no , btnText, amount, payment_period, payment_status} = this.state;
 
      const payments = [
             {
@@ -324,34 +337,26 @@ class Payment extends React.Component{
                         <label className="form-label"><b>Token No</b></label>
                         <input value={token_no} aria-invalid={Boolean(this.state.errors.token_no)} onChange={(e)=> {this.setState({token_no:e.target.value, errors: {...this.state.errors, token_no: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.token_no ? 'is-invalid' : ''}`} type="text"/>
                         {this.state.errors.token_no && <p className="field-error" role="alert">{this.state.errors.token_no}</p>}
-                              <label className="form-label"><b>Payment Year</b></label> 
-                              <Select2Field value={selected_year} onChange={(value)=> this.setState({selected_year : value, errors: {...this.state.errors, selected_year: ''}, formError: ''})} ariaLabel="Payment year">
-                                <option value="" disabled>Choose Year</option>
-                                {
-                                    years.map((year)=>{
-                                        return (<option key={year} value={year}>{year}</option>);
-                                    })
-                                }
-                            </Select2Field>
-                            {this.state.errors.selected_year && <p className="field-error" role="alert">{this.state.errors.selected_year}</p>}
-                            <label className="form-label"><b>Payment Month</b></label> <Select2Field value={selected_month} onChange={(value)=> this.setState({selected_month : value, errors: {...this.state.errors, selected_month: ''}, formError: ''})} ariaLabel="Payment month">
-                                <option value="" disabled>Choose Month</option>
-                                {
-                                    months.map((month)=>{
-                                        return (<option key={month} value={month}>{month}</option>);
-                                    })
-                                }
-                            </Select2Field>
-                            {this.state.errors.selected_month && <p className="field-error" role="alert">{this.state.errors.selected_month}</p>}
+                            <label className="form-label" htmlFor="payment-period"><b>Payment Month</b></label>
+                            <input
+                                id="payment-period"
+                                type="month"
+                                value={payment_period}
+                                onChange={(event)=> this.setState({
+                                    payment_period: event.target.value,
+                                    errors: {...this.state.errors, payment_period: ''},
+                                    formError: '',
+                                })}
+                                aria-label="Payment month and year"
+                                aria-invalid={Boolean(this.state.errors.payment_period)}
+                                className={`form-control form-control-sm ${this.state.errors.payment_period ? 'is-invalid' : ''}`}
+                            />
+                            {this.state.errors.payment_period && <p className="field-error" role="alert">{this.state.errors.payment_period}</p>}
                             <label className="form-label"><b>Payment Status</b></label> <Select2Field value={payment_status} onChange={(value)=> this.setState({payment_status : value, errors: {...this.state.errors, payment_status: ''}, formError: ''})} ariaLabel="Payment status">
                                 <option value="" disabled>Choose Payment Status</option>
-                                
-                                    
-                                        <option value="Completed">Completed</option>
-                                        <option value="Processing">Processing</option>
-                                        <option value="Pending">Pending</option>
-                                
-                                
+                                {PAYMENT_STATUSES.map(({value, label}) => (
+                                    <option key={value} value={value}>{label}</option>
+                                ))}
                             </Select2Field>
                             {this.state.errors.payment_status && <p className="field-error" role="alert">{this.state.errors.payment_status}</p>}
                              <label className="form-label"><b>Pay Amount</b></label>

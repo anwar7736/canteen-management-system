@@ -148,11 +148,7 @@ function NavigationBar() {
                 <div className="sidebar-footer">
                     <div className="truncate font-semibold text-slate-200">{displayName}</div>
                     <div className="mt-1">{login ? 'Canteen member' : 'Guest access'}</div>
-                    {login ? (
-                        <button type="button" className="sidebar-link mt-3 w-full text-left" onClick={logout}>
-                            <FontAwesomeIcon icon={faPowerOff}/><span>Sign out</span>
-                        </button>
-                    ) : (
+                    {!login && (
                         <Link className="sidebar-link mt-3" to="/login">
                             <FontAwesomeIcon icon={faPowerOff}/><span>Sign in</span>
                         </Link>
@@ -202,6 +198,15 @@ function NavigationBar() {
                                 {displayName}
                             </span>
                         </Link>
+                        <button
+                            type="button"
+                            className="platform-signout user-topbar-signout"
+                            onClick={logout}
+                            aria-label="Sign out"
+                        >
+                            <FontAwesomeIcon icon={faPowerOff} aria-hidden="true"/>
+                            <span className="topbar-signout-label">Sign out</span>
+                        </button>
                     </div>
                 </header>
             )}

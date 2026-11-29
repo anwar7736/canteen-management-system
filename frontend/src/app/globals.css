@@ -637,6 +637,11 @@ html.dark .auth-error {
   backdrop-filter: blur(14px);
 }
 
+.user-topbar-signout,
+.admin-topbar-signout {
+  flex: 0 0 auto;
+}
+
 .user-page-main {
   display: flex;
   min-height: 100vh;
@@ -1520,6 +1525,17 @@ a:focus-visible {
 }
 
 @media (max-width: 520px) {
+  .user-topbar-signout,
+  .admin-topbar-signout {
+    gap: 0;
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+
+  .topbar-signout-label {
+    display: none;
+  }
+
   .demo-preview-banner {
     justify-content: space-between;
     gap: 8px;
