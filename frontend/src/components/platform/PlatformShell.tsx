@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -23,6 +23,7 @@ const navigation = [
 
 export default function PlatformShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [hash, setHash] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -37,6 +38,11 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
     if (href === '/platform/payments') return pathname === href;
     if (href === '/platform') return pathname === href && !hash;
     return pathname === '/platform' && hash === href.slice('/platform'.length);
+  }
+
+  async function handleSignOut() {
+    await signOut({ redirect: false });
+    router.replace('/platform/login');
   }
 
   return (
@@ -93,7 +99,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           className="platform-signout ml-auto"
-          onClick={() => signOut({ callbackUrl: '/platform/login' })}
+          onClick={handleSignOut}
         >
           <FontAwesomeIcon icon={faPowerOff} aria-hidden="true" />
           <span>Sign out</span>
