@@ -38,6 +38,7 @@ class SideBar extends Component {
     componentDidMount() {
         if (!localStorage.getItem('login')) return;
 
+        window.addEventListener('shop-logo-updated', this.handleShopLogoUpdated);
         const user_id = localStorage.getItem('id');
         this.setState({
             user_id,
@@ -53,13 +54,23 @@ class SideBar extends Component {
                 if (profile?.shop_name) {
                     localStorage.setItem('shop_name', profile.shop_name);
                 }
-                if (profile?.shop_logo) {
-                    localStorage.setItem('shop_logo', profile.shop_logo);
-                    this.setState({shopLogo: profile.shop_logo});
+                if (profile) {
+                    const shopLogo = profile.shop_logo || '';
+                    if (shopLogo) localStorage.setItem('shop_logo', shopLogo);
+                    else localStorage.removeItem('shop_logo');
+                    this.setState({shopLogo});
                 }
             })
             .catch((error) => console.error('Unable to load canteen name:', error));
     }
+
+    componentWillUnmount() {
+        window.removeEventListener('shop-logo-updated', this.handleShopLogoUpdated);
+    }
+
+    handleShopLogoUpdated = (event) => {
+        this.setState({shopLogo: typeof event.detail === 'string' ? event.detail : ''});
+    };
 
     toggleSideNav = () => this.setState((state) => ({sideNav: !state.sideNav}));
 

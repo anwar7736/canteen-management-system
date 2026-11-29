@@ -1614,6 +1614,25 @@ a:focus-visible {
 }
 
 @media print {
+  body.printing-customer-token * {
+    visibility: hidden !important;
+  }
+
+  body.printing-customer-token .customer-token-print,
+  body.printing-customer-token .customer-token-print * {
+    visibility: visible !important;
+  }
+
+  body.printing-customer-token .customer-token-print {
+    display: block !important;
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
   .user-shell,
   .app-chrome,
   .demo-preview-banner,

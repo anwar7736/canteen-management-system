@@ -10,6 +10,7 @@ import confirmAction from '../../utils/confirmAction';
 import Select2Field from '../../components/Select2Field';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import PasswordField from '../../components/PasswordField';
+import TokenCard from '../../components/TokenCard';
 class CustomerPage extends Component {
 	constructor(){
 		super()
@@ -241,28 +242,6 @@ class CustomerPage extends Component {
         }
     }
 
-    printToken=(id)=>{
-        Axios.get(API.ViewMember + id)
-        .then(response=>{
-            if(response.status==200)
-            {
-                this.setState({
-                    name : response.data['name'],
-                    token_no : response.data['token_no'],
-                    email : response.data['email'],
-                    phone : response.data['phone'],
-                    tokenPhoto : response.data['photo'],
-                    reg_date : response.data['reg_date']
-
-                })
-
-            }
-        })
-        .catch(error=>{
-            cogoToast.error(getFormError(error));
-        })
-    }
-
 	imgCellFormat=(cell)=>{
 		return cell
 			? <img className="table-cell-img" src={cell} alt="Customer profile" />
@@ -278,8 +257,15 @@ class CustomerPage extends Component {
         }
     }
     print=()=>{
-        this.setState({mainDiv : 'd-none', token_view : ''});
-        window.print();
+        this.setState({mainDiv : 'd-none', token_view : ''}, ()=>{
+            document.body.classList.add('printing-customer-token');
+            window.addEventListener('afterprint', this.restoreAfterPrint, {once: true});
+            window.print();
+        });
+    }
+
+    restoreAfterPrint=()=>{
+        document.body.classList.remove('printing-customer-token');
         this.setState({mainDiv : '', token_view : 'd-none'});
     }
     render() {
@@ -308,13 +294,21 @@ class CustomerPage extends Component {
 		const onSelectedRowsChange = ({selectedRows}) => {
             const selectedIDs = selectedRows.map((selected)=>selected.id);
             const selected = selectedRows.length === 1 ? selectedRows[0] : null;
+		    const createdAt = selected?.created_at;
             this.setState({
                 selectedIDs,
                 selectedID: selected ? selected.id : '',
                 isDisabled: selectedIDs.length === 0,
-                token_view: selected ? this.state.token_view : 'd-none',
+		        token_view: 'd-none',
+		        name: selected?.name || '',
+		        token_no: selected ? selected.token_no : '',
+		        email: selected?.email || '',
+		        phone: selected?.phone || '',
+		        tokenPhoto: selected?.photo || '',
+		        reg_date: typeof createdAt === 'string'
+		            ? createdAt.slice(0, 10).split('-').reverse().join('-')
+		            : '',
             });
-            if (selected) this.printToken(selected.id);
         };
 
         return (
@@ -420,17 +414,16 @@ class CustomerPage extends Component {
                             </Button>
                         </Modal.Footer>
                     </Modal>
-                     <div className={token_view + " container token_preview card mt-4 col-lg-4 col-md-5 col-sm-8 col-xs-8"}>
-                        <div className="token_section">
-                            <h3 className="text-success text-center m-3"><b>CANTEEN <br/>MANAGEMENT SYSTEM</b></h3><hr/>
-                            {tokenPhoto && <img src={tokenPhoto} className="prevIMG" alt="Customer profile"/>}
-                            <hr/>
-                                <h5 className=""><b className="text-muted">Name :</b> <span className="text-muted">{name}</span></h5>
-                                <h5 className=""><b className="text-muted">Email :</b> <span className="text-muted">{email}</span></h5>
-                                <h5 className=""><b className="text-muted">Phone :</b> <span className="text-muted">{phone}</span></h5>
-                                <h5 className=""><b className="text-muted">Reg Date :</b> <span className="text-muted">{reg_date}</span></h5><hr/>
-                            <h2 className="text-danger text-center"><b>TOKEN NO : {token_no}</b></h2>
-                        </div>
+                     <div className={token_view + " customer-token-print"}>
+                        <TokenCard
+                            shopName={localStorage.getItem('shop_name') || 'CanteenOS'}
+                            name={name}
+                            tokenNo={token_no}
+                            email={email}
+                            phone={phone}
+                            regDate={reg_date}
+                            photo={tokenPhoto}
+                        />
                      </div>
                 {this.RedirectToLogin()}
             </Fragment>

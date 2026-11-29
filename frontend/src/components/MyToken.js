@@ -2,6 +2,7 @@ import React, {Component, Fragment} from 'react';
 import {Container} from "react-bootstrap";
 import API from '../api/API';
 import Axios from 'axios';
+import TokenCard from './TokenCard';
 
 class Profile extends Component {
        state = {
@@ -63,49 +64,15 @@ class Profile extends Component {
     	                </button>
     	            </div>
 
-    	            <article className="token-card">
-    	                <header className="token-card-header">
-    	                    <div className="token-card-mark" aria-hidden="true">C</div>
-    	                    <div>
-    	                        <p className="token-card-eyebrow">Canteen member</p>
-    	                        <h2>{localStorage.getItem('shop_name') || 'CanteenOS'}</h2>
-    	                    </div>
-    	                </header>
-
-    	                <div className="token-card-profile">
-    	                    {previewImg ? (
-    	                        <img src={previewImg} className="token-card-photo" alt={`${name || 'Member'} profile`} />
-    	                    ) : (
-    	                        <div className="token-card-photo token-card-placeholder" aria-hidden="true">
-    	                            {name ? name.trim().charAt(0).toUpperCase() : 'M'}
-    	                        </div>
-    	                    )}
-    	                    <div>
-    	                        <p className="token-card-eyebrow">Member name</p>
-    	                        <h3>{name || 'Member'}</h3>
-    	                    </div>
-    	                </div>
-
-    	                <dl className="token-card-details">
-    	                    <div>
-    	                        <dt>Email address</dt>
-    	                        <dd>{email || '—'}</dd>
-    	                    </div>
-    	                    <div>
-    	                        <dt>Phone number</dt>
-    	                        <dd>{phone || '—'}</dd>
-    	                    </div>
-    	                    <div>
-    	                        <dt>Registration date</dt>
-    	                        <dd>{reg_date || '—'}</dd>
-    	                    </div>
-    	                </dl>
-
-    	                <div className="token-number">
-    	                    <span>Token number</span>
-    	                    <strong>{token_no || '—'}</strong>
-    	                </div>
-    	            </article>
+                    <TokenCard
+                        shopName={localStorage.getItem('shop_name') || 'CanteenOS'}
+                        name={name}
+                        tokenNo={token_no}
+                        email={email}
+                        phone={phone}
+                        regDate={reg_date}
+                        photo={previewImg}
+                    />
     	        </Container>
             </Fragment>
         );

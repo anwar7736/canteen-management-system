@@ -13,6 +13,7 @@ class Settings extends Component {
        state = {
             PageRefreshStatus : false,
             shop_logo : '',
+            shop_logo_file : null,
             shop_name : '',
             shop_address : '',
             shop_owner : '',
@@ -33,17 +34,23 @@ class Settings extends Component {
             }
         Axios.get(API.GetProfileInfo)
         .then(response=>{
-            if(response.status===200)
+            const profile = response.data?.[0];
+            if(response.status===200 && profile)
             {
+                const shopLogo = profile.shop_logo || '';
                 this.setState({
-                    shop_logo : response.data[0]['shop_logo'],
-                    shop_name : response.data[0]['shop_name'],
-                    shop_address : response.data[0]['shop_address'],
-                    shop_owner : response.data[0]['shop_owner'],
-                    username : response.data[0]['username'],
-                    owner_phone : response.data[0]['owner_phone'],
-                    owner_email : response.data[0]['owner_email'],
+                    shop_logo : shopLogo,
+                    shop_logo_file : null,
+                    shop_name : profile.shop_name,
+                    shop_address : profile.shop_address,
+                    shop_owner : profile.shop_owner,
+                    username : profile.username,
+                    owner_phone : profile.owner_phone,
+                    owner_email : profile.owner_email,
                 })
+                if (shopLogo) localStorage.setItem('shop_logo', shopLogo);
+                else localStorage.removeItem('shop_logo');
+                window.dispatchEvent(new CustomEvent('shop-logo-updated', {detail: shopLogo}));
             }
         })
         .catch(error=>{
@@ -52,7 +59,7 @@ class Settings extends Component {
      }
     onSubmitHandler=(e)=>{
      e.preventDefault();
-      const {shop_logo, shop_name, shop_address, shop_owner, username, owner_phone} = this.state;
+      const {shop_logo_file, shop_name, shop_address, shop_owner, username, owner_phone} = this.state;
 
       let MobileRegx=/^(?:\+?88|0088)?01[15-9]\d{8}$/;
 
@@ -66,7 +73,7 @@ class Settings extends Component {
 
             this.setState({updateBtn: 'Saving...'});
             let MyForm = new FormData();
-            MyForm.append('shop_logo', shop_logo);
+            if (shop_logo_file) MyForm.append('shop_logo', shop_logo_file);
             MyForm.append('shop_name', shop_name);
             MyForm.append('shop_address', shop_address);
             MyForm.append('shop_owner', shop_owner);
@@ -78,7 +85,7 @@ class Settings extends Component {
 
               if(response.status==200 && response.data==1)
                 {
-                    this.setState({PageRefreshStatus:true, updateBtn: 'Submit'})
+                    this.setState({PageRefreshStatus:true, updateBtn: 'Submit', shop_logo_file: null})
                     cogoToast.success('Admin profile updated successfully..');
                     this.componentDidMount();
                 }
@@ -153,7 +160,7 @@ class Settings extends Component {
                           <Form.Group controlId="formPassword" className="mb-3">
                           <Form.Label><b>Shop Logo</b></Form.Label><br/>
                             <img className="profile-image mb-2" src={this.state.shop_logo}/>
-                            <Form.Control onChange={(e)=> this.setState({shop_logo:e.target.files[0], errors: {...this.state.errors, shop_logo: ''}, formError: ''})} isInvalid={Boolean(this.state.errors.shop_logo)} aria-invalid={Boolean(this.state.errors.shop_logo)} type="file" />
+                            <Form.Control onChange={(e)=> this.setState({shop_logo_file:e.target.files[0] || null, errors: {...this.state.errors, shop_logo: ''}, formError: ''})} isInvalid={Boolean(this.state.errors.shop_logo)} aria-invalid={Boolean(this.state.errors.shop_logo)} type="file" />
                             {this.state.errors.shop_logo && <Form.Control.Feedback type="invalid">{this.state.errors.shop_logo}</Form.Control.Feedback>}
                           </Form.Group>
                           {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
