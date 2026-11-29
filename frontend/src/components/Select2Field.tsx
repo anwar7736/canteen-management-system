@@ -11,6 +11,7 @@ type Select2FieldProps = {
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  dropdownParent?: string;
 };
 
 export default function Select2Field({
@@ -21,6 +22,7 @@ export default function Select2Field({
   className = '',
   disabled = false,
   ariaLabel,
+  dropdownParent,
 }: Select2FieldProps) {
   const selectRef = useRef<HTMLSelectElement>(null);
   const onChangeRef = useRef(onChange);
@@ -42,7 +44,14 @@ export default function Select2Field({
       if (disposed || !selectRef.current) return;
       if (typeof $.fn.select2 !== 'function') initializeSelect2(window, $);
       select = $(selectRef.current);
-      select.select2({ width: '100%' });
+      const parent = dropdownParent ? $(dropdownParent) : null;
+      if (dropdownParent && !parent?.length) {
+        throw new Error(`Select2 dropdown parent was not found: ${dropdownParent}`);
+      }
+      select.select2({
+        width: '100%',
+        ...(parent ? {dropdownParent: parent} : {}),
+      });
       select.on('change.select2-react', handleChange);
     }
 
@@ -55,7 +64,7 @@ export default function Select2Field({
       select?.off('.select2-react');
       if (select?.hasClass('select2-hidden-accessible')) select.select2('destroy');
     };
-  }, []);
+  }, [dropdownParent]);
 
   useEffect(() => {
     if (selectRef.current) {

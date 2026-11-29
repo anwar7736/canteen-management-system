@@ -329,7 +329,7 @@ class Payment extends React.Component{
                 <br/>
                 <br/>
             </SideBar>
-            <Modal centered scrollable={true} animation={false} className="animated zoomIn" show={show} onHide={this.handleClose}>
+            <Modal id="payment-form-modal" centered scrollable={true} animation={false} className="animated zoomIn" show={show} onHide={this.handleClose}>
                     <Modal.Header>
                         <strong><p className="text-danger">{this.state.modalTitle}</p></strong>
                     </Modal.Header>
@@ -352,7 +352,7 @@ class Payment extends React.Component{
                                 className={`form-control form-control-sm ${this.state.errors.payment_period ? 'is-invalid' : ''}`}
                             />
                             {this.state.errors.payment_period && <p className="field-error" role="alert">{this.state.errors.payment_period}</p>}
-                            <label className="form-label"><b>Payment Status</b></label> <Select2Field value={payment_status} onChange={(value)=> this.setState({payment_status : value, errors: {...this.state.errors, payment_status: ''}, formError: ''})} ariaLabel="Payment status">
+                            <label className="form-label"><b>Payment Status</b></label> <Select2Field dropdownParent="#payment-form-modal" value={payment_status} onChange={(value)=> this.setState({payment_status : value, errors: {...this.state.errors, payment_status: ''}, formError: ''})} ariaLabel="Payment status">
                                 <option value="" disabled>Choose Payment Status</option>
                                 {PAYMENT_STATUSES.map(({value, label}) => (
                                     <option key={value} value={value}>{label}</option>

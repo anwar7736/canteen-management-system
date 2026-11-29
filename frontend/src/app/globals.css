@@ -1352,6 +1352,10 @@ a:focus-visible {
   background: var(--accent);
 }
 
+#payment-form-modal .select2-container--open {
+  z-index: 1070;
+}
+
 .dark body,
 .dark .modal-content,
 .dark .dropdown-menu,
