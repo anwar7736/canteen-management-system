@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use App\Models\OrderMeal;
 use App\Models\MealRate;
 use App\Models\Payment;
@@ -14,9 +15,9 @@ class OrderMealController extends Controller
 {
     public $delivery_charge = 10;
 
-    public function CountSummary($token_no)
+    public function CountSummary($token_no, ?string $date = null)
     {
-        $now = now('Asia/Dhaka');
+        $now = $date ? Carbon::parse($date, 'Asia/Dhaka') : now('Asia/Dhaka');
         $first_day = $now->copy()->startOfMonth()->toDateString();
         $last_day = $now->copy()->endOfMonth()->toDateString();
 
@@ -88,6 +89,7 @@ class OrderMealController extends Controller
             'dinner' => ['required', 'integer', 'min:0', 'max:5'],
             'parcel' => ['required', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'meal_given_date' => ['sometimes', 'date_format:Y-m-d'],
         ]);
         if ((int) $validated['lunch'] === 0 && (int) $validated['dinner'] === 0) {
             throw ValidationException::withMessages([
@@ -107,7 +109,9 @@ class OrderMealController extends Controller
         abort_unless($user, 404, 'The selected member could not be found.');
         $user_id = $user->getKey();
 
-        $meal_given_date = now('Asia/Dhaka')->addDay()->toDateString();
+        $meal_given_date = $actor->role === 'admin'
+            ? ($validated['meal_given_date'] ?? now('Asia/Dhaka')->addDay()->toDateString())
+            : now('Asia/Dhaka')->addDay()->toDateString();
 
         $meal_rates    =  MealRate::first();
         abort_unless($meal_rates, 503, 'Meal rates are not configured.');
@@ -140,6 +144,8 @@ class OrderMealController extends Controller
                 $order->total_amount = $total_amount + $this->delivery_charge;
             }
             else{
+                $order->delivery_charge = 0;
+                $order->is_parcel = 'No';
                 $order->total_amount = $total_amount;
             }
             $order->notes = $notes;
@@ -148,7 +154,7 @@ class OrderMealController extends Controller
 
             if($result)
             {
-                $summary = $this->CountSummary($token_no);
+                $summary = $this->CountSummary($token_no, $meal_given_date);
                 $rowCount = MonthlyStatement::where([
                                             'year'=>$summary['year'],
                                             'month'=>$summary['month'],
@@ -216,11 +222,7 @@ class OrderMealController extends Controller
     public function GetTodayOrderInfoByOrderId(Request $req)
     {
         $order_id = $req->order_id;
-        $meal_given_date = now('Asia/Dhaka')->addDay()->toDateString();
-        $today_order_info = OrderMeal::where([
-            'id'=>$order_id, 
-            'meal_given_date'=> $meal_given_date
-            ])->get();
+        $today_order_info = OrderMeal::where('id', $order_id)->get();
 
         return  $today_order_info;
     }
@@ -228,7 +230,10 @@ class OrderMealController extends Controller
 
     public function GetTodayAllOrderInfo(Request $req)
     {
-        $meal_given_date = now('Asia/Dhaka')->addDay()->toDateString();
+        $validated = $req->validate([
+            'date' => ['sometimes', 'date_format:Y-m-d'],
+        ]);
+        $meal_given_date = $validated['date'] ?? now('Asia/Dhaka')->addDay()->toDateString();
         $today_order_info = OrderMeal::where([
             'meal_given_date'=> $meal_given_date
             ])->get();
@@ -245,6 +250,7 @@ class OrderMealController extends Controller
             'dinner' => ['required', 'integer', 'min:0', 'max:5'],
             'parcel' => ['required', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'meal_given_date' => ['sometimes', 'date_format:Y-m-d'],
         ]);
         if ((int) $validated['lunch'] === 0 && (int) $validated['dinner'] === 0) {
             throw ValidationException::withMessages([
@@ -265,14 +271,26 @@ class OrderMealController extends Controller
         $dinner_amount =  $dinner_rate * $dinner;
         $total_amount  =  $lunch_amount + $dinner_amount;
         
-        $ordered_meal = OrderMeal::whereKey($order_id)
-            ->whereDate('meal_given_date', now('Asia/Dhaka')->addDay()->toDateString())
-            ->firstOrFail();
         $actor = $req->user();
+        $orderQuery = OrderMeal::whereKey($order_id);
         if ($actor->role === 'user') {
-            abort_unless((int) $ordered_meal->user_id === (int) $actor->getKey(), 403);
+            $orderQuery
+                ->whereDate('meal_given_date', now('Asia/Dhaka')->addDay()->toDateString())
+                ->where('user_id', $actor->getKey());
         }
+        $ordered_meal = $orderQuery->firstOrFail();
         $token_no = (string) $ordered_meal->token_no;
+        if ($actor->role === 'admin' && isset($validated['meal_given_date'])) {
+            $duplicateOrder = OrderMeal::where('user_id', $ordered_meal->user_id)
+                ->where('token_no', $token_no)
+                ->whereDate('meal_given_date', $validated['meal_given_date'])
+                ->where('id', '<>', $ordered_meal->getKey())
+                ->exists();
+            if ($duplicateOrder) {
+                return response()->json(['message' => 'An order already exists for this member on that date.'], 409);
+            }
+            $ordered_meal->meal_given_date = $validated['meal_given_date'];
+        }
         $ordered_meal->lunch  = $lunch;
         $ordered_meal->lunch_amount = $lunch_amount;
         $ordered_meal->dinner = $dinner;
@@ -293,7 +311,7 @@ class OrderMealController extends Controller
         $result = $ordered_meal->save();
         if($result)
         {
-            $summary = $this->CountSummary($token_no);
+            $summary = $this->CountSummary($token_no, $ordered_meal->meal_given_date);
             $updated = MonthlyStatement::where([
                 'year'=>$summary['year'],
                 'month'=>$summary['month'],
@@ -329,7 +347,7 @@ class OrderMealController extends Controller
         $result   = OrderMeal::find($order_id)->delete();
         if($result)
         {
-            $summary = $this->CountSummary($token_no);
+            $summary = $this->CountSummary($token_no, $order->meal_given_date);
             $updated = MonthlyStatement::where([
                 'year'=>$summary['year'],
                 'month'=>$summary['month'],
@@ -358,7 +376,7 @@ class OrderMealController extends Controller
         $result   = OrderMeal::withTrashed()->find($order_id)->restore();
         if($result)
         {
-            $summary = $this->CountSummary($token_no);
+            $summary = $this->CountSummary($token_no, $order->meal_given_date);
             $updated = MonthlyStatement::where([
                 'year'=>$summary['year'],
                 'month'=>$summary['month'],

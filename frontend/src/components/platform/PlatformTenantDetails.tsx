@@ -144,7 +144,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
           name: tenantData.name,
           slug: tenantData.slug,
           status: tenantData.status,
-          plan_id: String(tenantData.subscriptions[0]?.plan_id || ''),
+          plan_id: String(tenantData.subscriptions?.[0]?.plan_id || ''),
         });
         setPlans(plansResult as Plan[]);
       })
@@ -222,7 +222,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
     setTenantPending(true);
     setPageError('');
     try {
-      const currentPlanId = tenant?.subscriptions[0]?.plan_id;
+      const currentPlanId = tenant?.subscriptions?.[0]?.plan_id;
       const payload: Record<string, string | number> = {
         name: tenantForm.name.trim(),
         slug: tenantForm.slug.trim().toLowerCase(),
@@ -244,7 +244,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
         name: updatedTenant.name,
         slug: updatedTenant.slug,
         status: updatedTenant.status,
-        plan_id: String(updatedTenant.subscriptions[0]?.plan_id || ''),
+        plan_id: String(updatedTenant.subscriptions?.[0]?.plan_id || ''),
       });
       setTenantErrors({});
     } catch (reason) {
@@ -542,7 +542,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
     return (
       <section className="platform-page">
         <p className="rounded-xl bg-red-950 px-4 py-3 text-red-200" role="alert">{pageError || 'Canteen not found.'}</p>
-        <Link href="/platform" className="mt-4 inline-block text-emerald-300">Back to platform</Link>
+        <Link href="/platform" className="mt-4 inline-block text-emerald-700">Back to platform</Link>
       </section>
     );
   }
@@ -677,9 +677,9 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
           {usersLoading ? <p className="py-5 text-slate-400">Loading tenant users…</p> : (
             <ResponsiveDataTable columns={userColumns} data={users.data} keyField="id" pagination={false} paginationPerPage={5} />
           )}
-          <div className="mt-4 flex items-center justify-between gap-4 text-sm text-slate-400">
+          <div className="platform-pagination mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
             <span>{users.total} users</span>
-            <div className="flex items-center gap-3">
+            <div className="platform-pagination-controls flex flex-wrap items-center gap-2">
               <button type="button" className="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50" disabled={usersLoading || usersPage <= 1} onClick={() => setUsersPage((current) => Math.max(1, current - 1))}>Previous</button>
               <span>Page {users.current_page} of {users.last_page}</span>
               <button type="button" className="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50" disabled={usersLoading || usersPage >= users.last_page} onClick={() => setUsersPage((current) => Math.min(users.last_page, current + 1))}>Next</button>
@@ -693,9 +693,9 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
               <p className="mt-1 text-sm text-slate-400">{audits.total} recorded support sessions.</p>
             </div>
             <ResponsiveDataTable columns={auditColumns} data={auditRows} keyField="id" pagination={false} paginationPerPage={5} />
-            <div className="mt-4 flex items-center justify-between gap-4 text-sm text-slate-400">
+            <div className="platform-pagination mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
               <span>Page {audits.current_page} of {audits.last_page}</span>
-              <div className="flex items-center gap-3">
+              <div className="platform-pagination-controls flex flex-wrap items-center gap-2">
                 <button type="button" className="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50" onClick={() => setAuditsPage((current) => Math.max(1, current - 1))} disabled={auditsPage <= 1}>Previous</button>
                 <button type="button" className="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50" onClick={() => setAuditsPage((current) => Math.min(audits.last_page, current + 1))} disabled={auditsPage >= audits.last_page}>Next</button>
               </div>
@@ -708,7 +708,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
           <form
             noValidate
             onSubmit={saveUser}
-            className="my-8 grid w-full max-w-3xl gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 md:grid-cols-2"
+            className="platform-user-editor platform-inline-form my-8 grid w-full max-w-3xl gap-4 rounded-2xl border p-5 md:grid-cols-2"
             role="dialog"
             aria-modal="true"
             aria-labelledby="tenant-user-dialog-title"

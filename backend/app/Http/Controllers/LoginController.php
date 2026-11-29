@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\Totp;
+use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class LoginController extends Controller
 {
@@ -115,17 +117,55 @@ class LoginController extends Controller
     public function PlatformLogin(Request $req)
     {
         $validated = $req->validate([
-            'username' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
         ]);
+        $adminEmail = trim((string) config('platform.admin_email'));
+        $adminPassword = (string) config('platform.admin_password');
+
+        if ($adminEmail === '' || $adminPassword === '') {
+            return response()->json(['message' => 'Platform administrator credentials are not configured.'], 503);
+        }
+
+        if (!hash_equals(strtolower($adminEmail), strtolower(trim($validated['username'])))
+            || !hash_equals($adminPassword, $validated['password'])) {
+            return response()->json(['message' => 'Invalid credentials.'], 401);
+        }
+
         $admin = User::withoutGlobalScope(TenantScope::class)
             ->whereNull('tenant_id')
-            ->where('username', $validated['username'])
+            ->where('email', $adminEmail)
             ->first();
 
-        if (!$admin || $admin->role !== 'platform_admin' || $admin->status !== 'active'
-            || !Hash::check($validated['password'], $admin->password)) {
-            return 0;
+        if ($admin && ($admin->role !== 'platform_admin' || $admin->status !== 'active')) {
+            return response()->json(['message' => 'Invalid credentials.'], 401);
+        }
+
+        if (!$admin) {
+            $tenantContext = app(TenantContext::class);
+            $tenant = $tenantContext->tenant();
+            $wasPlatformContext = $tenantContext->isPlatformContext();
+            $tenantContext->clear();
+
+            try {
+                $admin = User::create([
+                    'tenant_id' => null,
+                    'name' => 'Platform Admin',
+                    'username' => $adminEmail,
+                    'email' => $adminEmail,
+                    'phone' => 'platform-'.Str::uuid(),
+                    'token_no' => random_int(111111, 999999),
+                    'role' => 'platform_admin',
+                    'status' => 'active',
+                    'password' => Hash::make(Str::random(64)),
+                ]);
+            } finally {
+                if ($tenant) {
+                    $tenantContext->set($tenant);
+                } elseif ($wasPlatformContext) {
+                    $tenantContext->setPlatformContext();
+                }
+            }
         }
 
         $user = $admin->toArray();

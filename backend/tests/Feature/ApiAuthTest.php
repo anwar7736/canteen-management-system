@@ -206,6 +206,10 @@ class ApiAuthTest extends TestCase
     {
         $tenantUser = $this->createUser('user', 'tenant-member');
         app(TenantContext::class)->clear();
+        config([
+            'platform.admin_email' => 'platform-admin@example.test',
+            'platform.admin_password' => 'environment-password',
+        ]);
         $platformAdmin = User::create([
             'tenant_id' => null,
             'name' => 'Platform Admin',
@@ -215,12 +219,12 @@ class ApiAuthTest extends TestCase
             'token_no' => 999999,
             'role' => 'platform_admin',
             'status' => 'active',
-            'password' => Hash::make('correct-password'),
+            'password' => Hash::make('database-password'),
         ]);
 
         $login = $this->postJson('/api/platform/login', [
-            'username' => $platformAdmin->username,
-            'password' => 'correct-password',
+            'username' => $platformAdmin->email,
+            'password' => 'environment-password',
         ])->assertOk()->assertJsonPath('role', 'platform_admin');
 
         $tenant = Tenant::findOrFail($tenantUser->tenant_id);
@@ -266,6 +270,84 @@ class ApiAuthTest extends TestCase
         $visibleUserIds = User::query()->pluck('id')->all();
         $this->assertContains($platformAdmin->id, $visibleUserIds);
         $this->assertNotContains($tenantUser->id, $visibleUserIds);
+    }
+
+    public function test_platform_login_uses_configured_credentials_and_provisions_identity(): void
+    {
+        app(TenantContext::class)->clear();
+        config([
+            'platform.admin_email' => 'platform-env@example.test',
+            'platform.admin_password' => 'environment-password',
+        ]);
+
+        $this->postJson('/api/platform/login', [
+            'username' => 'platform-env@example.test',
+            'password' => 'environment-password',
+        ])->assertOk()->assertJsonPath('role', 'platform_admin');
+
+        $this->assertDatabaseHas('users', [
+            'tenant_id' => null,
+            'email' => 'platform-env@example.test',
+            'role' => 'platform_admin',
+        ]);
+    }
+
+    public function test_platform_login_rejects_credentials_that_do_not_match_environment(): void
+    {
+        config([
+            'platform.admin_email' => 'platform-env@example.test',
+            'platform.admin_password' => 'environment-password',
+        ]);
+
+        $this->postJson('/api/platform/login', [
+            'username' => 'platform-env@example.test',
+            'password' => 'incorrect-password',
+        ])->assertUnauthorized();
+    }
+
+    public function test_platform_login_fails_when_environment_credentials_are_missing(): void
+    {
+        config(['platform.admin_email' => '', 'platform.admin_password' => '']);
+
+        $this->postJson('/api/platform/login', [
+            'username' => 'platform-env@example.test',
+            'password' => 'environment-password',
+        ])->assertServiceUnavailable();
+    }
+
+    public function test_admin_can_create_and_list_meal_orders_for_the_selected_date(): void
+    {
+        $admin = $this->createUser('admin', 'meal-date-admin');
+        $member = $this->createUser('user', 'meal-date-member');
+        MealRate::create([
+            'lunch_expiry_time' => '12:00',
+            'dinner_expiry_time' => '18:00',
+            'lunch_rate' => 100,
+            'lunch_rate_bangla' => '১০০',
+            'dinner_rate' => 100,
+            'dinner_rate_bangla' => '১০০',
+            'total_rate' => 200,
+        ]);
+        $date = '2027-01-20';
+        $token = $admin->createToken('meal-date-test', ['admin'])->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/AdminOrderDailyMeal', [
+            'token_no' => (string) $member->token_no,
+            'lunch' => 1,
+            'dinner' => 0,
+            'parcel' => 0,
+            'meal_given_date' => $date,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('order_meals', [
+            'token_no' => (string) $member->token_no,
+            'meal_given_date' => $date,
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/GetTodayAllOrderInfo?date='.$date)
+            ->assertOk()
+            ->assertJsonCount(1);
     }
 
     public function test_platform_admin_can_create_update_and_delete_tenant_users_and_workspaces(): void

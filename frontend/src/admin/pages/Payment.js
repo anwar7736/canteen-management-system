@@ -295,7 +295,7 @@ class Payment extends React.Component{
  		<Fragment>
             <SideBar title="Make Payment">
  			  <div className="container-fluid animated zoomIn transaction-preview">
-                   <button onClick={this.handleOpen} className="btn btn-info">Add New Payment</button>
+                   <button onClick={this.handleOpen} className="btn btn-info mb-3">Add New Payment</button>
                     <h3 className="heading-title text-danger text-center m-3">All Payment Details</h3><hr/>
                     <div className="report-date-filters">
                         <label>From <input value={from_date} onChange={(e)=> this.handleFilterDateChange('from_date', e.target.value)} className="form-control form-control-sm" type="date"/></label>

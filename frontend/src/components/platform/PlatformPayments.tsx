@@ -143,7 +143,7 @@ export default function PlatformPayments() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="m-0 text-xl font-extrabold">Transaction history</h2>
-            <p className="mb-0 mt-1 text-sm text-slate-400">Filters apply to the currently loaded page.</p>
+            <p className="mb-0 mt-1 text-sm text-slate-400">Search and status filters apply to the currently loaded page.</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <select className="platform-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by payment status">

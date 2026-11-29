@@ -9,6 +9,15 @@ import SideBar from '../components/SideBar';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import ResponsiveDataTable from '../../components/ResponsiveDataTable';
 
+function formatTime(time) {
+	if (typeof time !== 'string') return time;
+	const match = time.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+	if (!match) return time;
+
+	const hour = Number(match[1]);
+	return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? 'PM' : 'AM'}`;
+}
+
 class DailyMealItem extends React.Component{
 	state = {
 		data : [],
@@ -219,8 +228,8 @@ class DailyMealItem extends React.Component{
 			<div className="mt-3 animated zoomIn" style={{marginBottom:'100px'}}>
 					{loadError && <div className="alert alert-danger" role="alert">{loadError}</div>}
 					<center>
-						<h6 className="text-muted">দুপুরের খাবার গ্রহণের শেষ সময়ঃ <span className="text-danger">{lunch_expiry_time}</span></h6><br/>
-						<h6 className="text-muted">রাতের খাবার গ্রহণের শেষ সময়ঃ <span className="text-success">{dinner_expiry_time}</span></h6><br/>
+						<h6 className="text-muted">দুপুরের খাবার গ্রহণের শেষ সময়ঃ <span className="text-danger">{formatTime(lunch_expiry_time)}</span></h6><br/>
+						<h6 className="text-muted">রাতের খাবার গ্রহণের শেষ সময়ঃ <span className="text-success">{formatTime(dinner_expiry_time)}</span></h6><br/>
 						<h6 className="text-muted">দুপুরের খাবারের মূল্যঃ <span className="text-danger">{lunch_rate_bangla}</span></h6><br/>
 						<h6 className="text-muted">রাতের খাবারের মূল্যঃ <span className="text-success">{dinner_rate_bangla}</span></h6><br/>
 						<button className="btn btn-info btn-sm" onClick={this.handleOpen}>মিল রেট পরিবর্তন করুন</button>

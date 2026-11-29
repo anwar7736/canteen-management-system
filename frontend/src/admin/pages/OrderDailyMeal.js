@@ -9,6 +9,14 @@ import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 
+function getNextMealDate() {
+    const date = new Date();
+    date.setDate(date.getDate() + 1);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
 
 class OrderDailyMeal extends React.Component{
         state={
@@ -21,6 +29,7 @@ class OrderDailyMeal extends React.Component{
             editID:"",
             user_id : "",
             token_no : "",
+            meal_given_date: getNextMealDate(),
             modalTitle : 'Order Today Meal',
             btnText : 'Save Order',
             undoBtn : 'd-none',
@@ -39,7 +48,11 @@ class OrderDailyMeal extends React.Component{
             this.setState({redirectStatus: true});
         }
 
-         Axios.get(API.GetTodayAllOrderInfo)
+         this.loadOrdersForDate(this.state.meal_given_date);
+     }
+
+    loadOrdersForDate=(date)=>{
+         Axios.get(API.GetTodayAllOrderInfo, {params: {date}})
          .then(response=>{
             if(response.status==200)
             {
@@ -51,19 +64,28 @@ class OrderDailyMeal extends React.Component{
          })
          .catch(error=>{
              this.setState({isDisabled : false});
-            
-
          });
+    }
 
-     }
+    onMealDateChange=(event)=>{
+        const meal_given_date = event.target.value;
+        this.setState({
+            meal_given_date,
+            errors: {...this.state.errors, meal_given_date: ''},
+            formError: '',
+        }, () => {
+            if (meal_given_date) this.loadOrdersForDate(meal_given_date);
+        });
+    }
 
     onSubmitHandler=()=>
     {
-        const {lunch, dinner, notes, editID, yes, user_id, token_no} = this.state;
+        const {lunch, dinner, notes, editID, yes, user_id, token_no, meal_given_date} = this.state;
         const errors = {};
         const lunchQuantity = Number(lunch);
         const dinnerQuantity = Number(dinner);
         if (!token_no.trim()) errors.token_no = 'Enter a token number.';
+        if (!meal_given_date) errors.meal_given_date = 'Choose a meal date.';
         if (lunchQuantity === 0 && dinnerQuantity === 0) errors.meal = 'Choose at least one meal quantity.';
         if (!Number.isInteger(lunchQuantity) || lunchQuantity < 0 || lunchQuantity > 5) errors.lunch = 'Enter a whole number from 0 to 5.';
         if (!Number.isInteger(dinnerQuantity) || dinnerQuantity < 0 || dinnerQuantity > 5) errors.dinner = 'Enter a whole number from 0 to 5.';
@@ -78,6 +100,7 @@ class OrderDailyMeal extends React.Component{
             myOrder.append('dinner', Number(dinner));
             myOrder.append('parcel', Number(yes));
             myOrder.append('notes', notes);
+            myOrder.append('meal_given_date', meal_given_date);
            Axios.post(API.OrderDailyMeal, myOrder)
             .then(response=>{
                     if(response.status==200 && response.data==1)
@@ -110,6 +133,7 @@ class OrderDailyMeal extends React.Component{
             editOrder.append("dinner", Number(dinner));
             editOrder.append('parcel', Number(yes));
             editOrder.append('notes', notes);
+            editOrder.append('meal_given_date', meal_given_date);
              Axios.post(API.ChangeOrderedMeal, editOrder)
                  .then(response=>{
                     if(response.status==200 && response.data==1)
@@ -209,6 +233,7 @@ class OrderDailyMeal extends React.Component{
                             dinner: response.data[0].dinner,
                             notes: response.data[0].notes,
                             token_no : response.data[0].token_no,
+                            meal_given_date: response.data[0].meal_given_date,
                         })
                  })
                  .catch(error=>{
@@ -238,10 +263,7 @@ class OrderDailyMeal extends React.Component{
     }
 
  render(){
-    const date = new Date();
-    const {lunch, dinner, notes, btnText, dataTable, yes, no, show, name, token_no, isDisabled, undoBtn} = this.state;
-
-    const order_date = date.getDate() + "-" + date.getMonth() + "-" + date.getFullYear();
+    const {lunch, dinner, notes, btnText, dataTable, yes, no, show, name, token_no, isDisabled, undoBtn, meal_given_date, editID} = this.state;
 
  	const columns = [
             {
@@ -331,7 +353,8 @@ class OrderDailyMeal extends React.Component{
                         <input value={token_no} aria-invalid={Boolean(this.state.errors.token_no)} onChange={(e)=> {this.setState({token_no:e.target.value, errors: {...this.state.errors, token_no: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.token_no ? 'is-invalid' : ''}`} type="text"/>
                         {this.state.errors.token_no && <p className="field-error" role="alert">{this.state.errors.token_no}</p>}
                         <label className="form-label"><b>Meal Order Date</b></label>
-                        <input value={order_date} disabled className="form-control form-control-sm" type="text"/><br/>
+                        <input value={meal_given_date} onChange={this.onMealDateChange} disabled={Boolean(editID)} className={`form-control form-control-sm ${this.state.errors.meal_given_date ? 'is-invalid' : ''}`} type="date" required/>
+                        {this.state.errors.meal_given_date && <p className="field-error" role="alert">{this.state.errors.meal_given_date}</p>}
                         <label className="form-label"><b>Meal quantities</b></label>
                         <div className="meal-quantity-grid">
                             <div className="meal-quantity-field">

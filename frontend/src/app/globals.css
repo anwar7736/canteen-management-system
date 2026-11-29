@@ -2142,6 +2142,56 @@ body {
   color: var(--text-primary);
 }
 
+.platform-signout {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: #a12c3c;
+  font-size: 13px;
+  font-weight: 750;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.platform-signout:hover {
+  border-color: #efc3c8;
+  background: #fff1f2;
+  color: #7f1d2d;
+}
+
+.platform-hero .platform-hero-action {
+  color: #065f46 !important;
+}
+
+.platform-page .platform-user-editor {
+  width: min(100%, 56rem);
+  margin-right: auto;
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.platform-page .platform-user-editor h2 {
+  color: var(--text-primary);
+}
+
+.platform-pagination button {
+  min-height: 40px;
+}
+
+.platform-plan-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
 .platform-page > div {
   width: 100%;
   max-width: 1440px;
@@ -2345,7 +2395,8 @@ body {
 }
 
 .dark .platform-page .platform-panel,
-.dark .platform-page .platform-metric-card {
+.dark .platform-page .platform-metric-card,
+.dark .platform-page .platform-plan-card {
   border-color: #263248 !important;
   background: linear-gradient(145deg, #121b2b, #152033) !important;
 }
@@ -2371,6 +2422,50 @@ body {
   border-color: #263248;
   background: #121b2b;
   color: #e6edf7;
+}
+
+.dark .platform-signout {
+  border-color: #36445b;
+  background: #151f30;
+  color: #fda4af;
+}
+
+.dark .platform-signout:hover {
+  border-color: #7f3643;
+  background: #2b1115;
+  color: #fecdd3;
+}
+
+.dark .platform-page .text-emerald-700,
+.dark .platform-page .text-emerald-800 {
+  color: #63ddb1 !important;
+}
+
+.dark .platform-page .bg-emerald-50 {
+  background: #123a30 !important;
+  color: #85e6c1 !important;
+}
+
+.dark .platform-page .bg-sky-50 {
+  background: #142e4b !important;
+  color: #93c5fd !important;
+}
+
+.dark .platform-page .bg-violet-50 {
+  background: #30234a !important;
+  color: #c4b5fd !important;
+}
+
+.dark .platform-page .bg-rose-50 {
+  background: #3a1c24 !important;
+  color: #fda4af !important;
+}
+
+.customer-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .responsive-data-toolbar {

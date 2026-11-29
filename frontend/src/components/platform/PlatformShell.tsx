@@ -92,7 +92,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
         </div>
         <button
           type="button"
-          className="sidebar-link ml-auto w-auto"
+          className="platform-signout ml-auto"
           onClick={() => signOut({ callbackUrl: '/platform/login' })}
         >
           <FontAwesomeIcon icon={faPowerOff} aria-hidden="true" />

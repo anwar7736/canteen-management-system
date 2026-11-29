@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Link, NavLink} from 'react-router-dom';
+import {Link, NavLink, useNavigate} from 'react-router-dom';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faChartLine, faHouse,
@@ -20,6 +20,7 @@ const primaryLinks = [
 ];
 
 function NavigationBar() {
+    const navigate = useNavigate();
     const [sideNav, setSideNav] = useState(false);
     const [countLatest, setCountLatest] = useState('');
     const [shopLogo, setShopLogo] = useState('');
@@ -63,7 +64,8 @@ function NavigationBar() {
         ].forEach((key) => localStorage.removeItem(key));
         window.dispatchEvent(new Event('demo-preview-ended'));
         setLogin(false);
-        window.location.assign('/login');
+        setSideNav(false);
+        navigate('/login', {replace: true});
     };
 
     const openNotifications = () => {

@@ -42,6 +42,7 @@ export default function PlatformDashboard() {
   const [tenantTotal, setTenantTotal] = useState(0);
   const [tenantsLoading, setTenantsLoading] = useState(true);
   const [tenantStatus, setTenantStatus] = useState('all');
+  const [plansLoading, setPlansLoading] = useState(true);
 
   const visibleTenants = tenants.filter((tenant) => {
     const matchesStatus = tenantStatus === 'all' || tenant.status === tenantStatus;
@@ -85,10 +86,16 @@ export default function PlatformDashboard() {
         return response.json() as Promise<Plan[]>;
       })
       .then((result) => {
-        if (active) setPlans(result);
+        if (active) {
+          if (!Array.isArray(result)) throw new Error('The subscription plans response was invalid.');
+          setPlans(result);
+        }
       })
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Could not load subscription plans.');
+      })
+      .finally(() => {
+        if (active) setPlansLoading(false);
       });
     return () => {
       active = false;
@@ -183,7 +190,7 @@ export default function PlatformDashboard() {
               A clear view of every workspace, its status, and subscription setup.
             </p>
           </div>
-          <Link className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 font-bold text-emerald-800 shadow-lg transition hover:-translate-y-0.5" href="/platform/tenants/new">
+          <Link className="platform-hero-action inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 font-bold text-emerald-800 shadow-lg transition hover:-translate-y-0.5" href="/platform/tenants/new">
             <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
             Create canteen
           </Link>
@@ -220,13 +227,17 @@ export default function PlatformDashboard() {
               </select>
             </div>
           </div>
-          <ResponsiveDataTable
-            columns={tenantColumns}
-            data={visibleTenants}
-            keyField="id"
-            pagination={false}
-            paginationPerPage={5}
-          />
+          {tenantsLoading ? (
+            <p className="py-6 text-slate-500" role="status">Loading canteens…</p>
+          ) : (
+            <ResponsiveDataTable
+              columns={tenantColumns}
+              data={visibleTenants}
+              keyField="id"
+              pagination={false}
+              paginationPerPage={5}
+            />
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
             <span>Showing {visibleTenants.length} of {tenants.length} on this page · {tenantTotal} total</span>
             <div className="flex items-center gap-3">
@@ -242,9 +253,14 @@ export default function PlatformDashboard() {
             <p className="mb-1 text-xs font-bold uppercase tracking-[.14em] text-emerald-700">Billing setup</p>
             <h2 className="m-0 text-xl font-extrabold">Subscription plans</h2>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {plans.map((plan) => (
-              <article key={plan.id} className="rounded-2xl border border-slate-800 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+          {plansLoading ? (
+            <p className="py-6 text-slate-500" role="status">Loading subscription plans…</p>
+          ) : plans.length === 0 ? (
+            <p className="py-6 text-slate-500">No subscription plans are available.</p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-3">
+              {plans.map((plan) => (
+              <article key={plan.id} className="platform-plan-card rounded-2xl p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                 <span className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><FontAwesomeIcon icon={faLayerGroup} /></span>
                 <h3 className="m-0 font-extrabold">{plan.name}</h3>
                 <p className="mb-0 mt-3 text-2xl font-extrabold">
@@ -255,8 +271,9 @@ export default function PlatformDashboard() {
                 </p>
                 <span className={`platform-chip ${plan.active ? '' : 'is-warning'}`}>{plan.active ? 'Available' : 'Inactive'}</span>
               </article>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </section>

@@ -5,11 +5,11 @@ import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import PasswordField from '../PasswordField';
 
-type LoginErrors = Partial<Record<'username' | 'password', string>>;
+type LoginErrors = Partial<Record<'email' | 'password', string>>;
 
 export default function PlatformLoginForm() {
   const router = useRouter();
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState('');
@@ -18,7 +18,7 @@ export default function PlatformLoginForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: LoginErrors = {};
-    if (!username.trim()) nextErrors.username = 'Enter your username.';
+    if (!email.trim()) nextErrors.email = 'Enter your admin email.';
     if (!password) nextErrors.password = 'Enter your password.';
     setErrors(nextErrors);
     setFormError('');
@@ -29,12 +29,12 @@ export default function PlatformLoginForm() {
       const result = await signIn('credentials', {
         redirect: false,
         role: 'platform_admin',
-        username: username.trim(),
+        username: email.trim(),
         password,
       });
       if (!result?.ok) {
         if (result?.error === 'CredentialsSignin') {
-          setErrors({ password: 'Username or password is incorrect.' });
+          setErrors({ password: 'Email or password is incorrect.' });
         } else {
           setFormError('Unable to sign in. Please try again.');
         }
@@ -57,24 +57,25 @@ export default function PlatformLoginForm() {
         <form noValidate onSubmit={submit}>
           {formError && <p className="auth-error" role="alert">{formError}</p>}
           <div className="auth-field">
-            <label htmlFor="platform-username">Username</label>
+            <label htmlFor="platform-email">Admin email</label>
             <input
-              id="platform-username"
-              className={`form-control${errors.username ? ' is-invalid' : ''}`}
-              value={username}
+              id="platform-email"
+              type="email"
+              className={`form-control${errors.email ? ' is-invalid' : ''}`}
+              value={email}
               onChange={(event) => {
-                setUsername(event.target.value);
-                setErrors((current) => ({ ...current, username: undefined }));
+                setEmail(event.target.value);
+                setErrors((current) => ({ ...current, email: undefined }));
                 setFormError('');
               }}
               autoComplete="username"
-              aria-invalid={Boolean(errors.username)}
-              aria-describedby={errors.username ? 'platform-username-error' : undefined}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? 'platform-email-error' : undefined}
               required
             />
-            {errors.username && (
-              <p className="field-error" id="platform-username-error" role="alert">
-                {errors.username}
+            {errors.email && (
+              <p className="field-error" id="platform-email-error" role="alert">
+                {errors.email}
               </p>
             )}
           </div>

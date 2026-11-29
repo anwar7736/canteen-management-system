@@ -44,6 +44,9 @@ export default async function AppPage({
           <p className="mt-4 text-center text-sm text-[var(--text-secondary)]">
             Already have a workspace? Open <code>/t/your-canteen</code>
           </p>
+          <p className="mt-3 text-center text-sm text-[var(--text-secondary)]">
+            Member? <Link className="font-semibold text-[var(--accent-strong)] hover:underline" href="/login">User login</Link>
+          </p>
         </section>
       </main>
     );
