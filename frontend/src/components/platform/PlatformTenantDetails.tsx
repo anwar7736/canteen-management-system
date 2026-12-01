@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Swal from 'sweetalert2';
 import confirmAction from '../../utils/confirmAction';
 import ResponsiveDataTable from '../ResponsiveDataTable';
+import { getCurrentMonthDateRange } from '../../utils/dateRange';
 
 type Plan = { id: number; name: string; active: boolean; price: string | number; currency: string };
 type Tenant = {
@@ -107,6 +108,8 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
     total: 0,
   });
   const [auditsPage, setAuditsPage] = useState(1);
+  const [auditDateRange, setAuditDateRange] = useState(getCurrentMonthDateRange);
+  const [auditError, setAuditError] = useState('');
   const [usersPage, setUsersPage] = useState(1);
   const [usersRefreshKey, setUsersRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -183,7 +186,19 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/backend/platform/tenants/${tenantId}/impersonations?page=${auditsPage}`, { cache: 'no-store' })
+    if (!auditDateRange.from_date || !auditDateRange.to_date || auditDateRange.from_date > auditDateRange.to_date) {
+      setAuditError('Choose a valid date range.');
+      return () => {
+        active = false;
+      };
+    }
+    setAuditError('');
+    const params = new URLSearchParams({
+      page: String(auditsPage),
+      from_date: auditDateRange.from_date,
+      to_date: auditDateRange.to_date,
+    });
+    fetch(`/api/backend/platform/tenants/${tenantId}/impersonations?${params}`, { cache: 'no-store' })
       .then(readJson)
       .then((result) => {
         if (!result || typeof result !== 'object' || !('data' in result) || !Array.isArray(result.data)) {
@@ -192,12 +207,12 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
         if (active) setAudits(result as AuditPage);
       })
       .catch((reason) => {
-        if (active) setPageError(reason instanceof Error ? reason.message : 'Could not load impersonation history.');
+        if (active) setAuditError(reason instanceof Error ? reason.message : 'Could not load impersonation history.');
       });
     return () => {
       active = false;
     };
-  }, [tenantId, auditsPage]);
+  }, [tenantId, auditsPage, auditDateRange.from_date, auditDateRange.to_date]);
 
   async function saveTenant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -692,7 +707,26 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
               <h2 className="text-xl font-semibold">Impersonation audit history</h2>
               <p className="mt-1 text-sm text-slate-400">{audits.total} recorded support sessions.</p>
             </div>
-            <ResponsiveDataTable columns={auditColumns} data={auditRows} keyField="id" pagination={false} paginationPerPage={5} />
+            <div className="mb-4 flex flex-wrap items-end gap-3">
+              <label className="text-sm text-slate-400">From
+                <input className="platform-filter ml-2" type="date" value={auditDateRange.from_date} onChange={(event) => {
+                  setAuditDateRange((current) => ({...current, from_date: event.target.value}));
+                  setAuditsPage(1);
+                }} />
+              </label>
+              <label className="text-sm text-slate-400">To
+                <input className="platform-filter ml-2" type="date" value={auditDateRange.to_date} onChange={(event) => {
+                  setAuditDateRange((current) => ({...current, to_date: event.target.value}));
+                  setAuditsPage(1);
+                }} />
+              </label>
+              <button type="button" className="platform-filter" onClick={() => {
+                setAuditDateRange(getCurrentMonthDateRange());
+                setAuditsPage(1);
+              }}>Reset dates</button>
+            </div>
+            {auditError && <p className="mb-4 rounded-xl bg-red-950 px-4 py-3 text-red-200" role="alert">{auditError}</p>}
+            <ResponsiveDataTable columns={auditColumns} data={auditError ? [] : auditRows} keyField="id" pagination={false} paginationPerPage={5} />
             <div className="platform-pagination mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-400">
               <span>Page {audits.current_page} of {audits.last_page}</span>
               <div className="platform-pagination-controls flex flex-wrap items-center gap-2">

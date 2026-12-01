@@ -4,39 +4,32 @@ import ResponsiveDataTable from './ResponsiveDataTable';
 import Axios from 'axios';
 import API from '../api/API';
 import cogoToast from '../utils/cogoToast';
+import {getCurrentMonthDateRange} from '../utils/dateRange';
 class DayWiseMeal extends React.Component{
         state={
             dataTable : [],
             allDataTable: [],
             user_id   : '',
-            from_date : '',
-            to_date   : '',
+            ...getCurrentMonthDateRange(),
+            filterError: '',
         }
 
         componentDidMount=()=>{
          const user_id = localStorage.getItem('id');
          this.setState({user_id : user_id});
 
-         Axios.get(API.GetAllMealByUser + user_id)
-         .then(response=>{
-             this.setState({dataTable : response.data, allDataTable: response.data});
-
-         })
-         .catch(error=>{
-            
-         });
+         this.setState({user_id}, this.filterByDate);
      }
 
        resetForm=()=>{
-            this.setState({from_date : '', to_date : ''});
-            this.componentDidMount();
+            this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.filterByDate);
         }
      
       handleDateChange=(field, value)=>{
            this.setState({[field]: value}, ()=>{
                const {from_date, to_date} = this.state;
                if (!from_date || !to_date) {
-                   this.setState({dataTable: this.state.allDataTable});
+                   this.setState({filterError: 'Choose both dates to filter meal records.'});
                    return;
                }
                this.filterByDate();
@@ -46,9 +39,10 @@ class DayWiseMeal extends React.Component{
       filterByDate=()=>{
            const {user_id, from_date, to_date} = this.state;
            if (from_date > to_date) {
-               cogoToast.warn('The start date must be on or before the end date.');
+               this.setState({filterError: 'The start date must be on or before the end date.'});
                return;
            }
+           this.setState({filterError: ''});
                 let myData = new FormData();
                 myData.append('user_id', user_id);
                 myData.append('from_date', from_date);
@@ -64,7 +58,7 @@ class DayWiseMeal extends React.Component{
          } 
 
  render(){
-    const {from_date, to_date} = this.state;
+    const {from_date, to_date, filterError} = this.state;
     const columns = [
             {
                 name: 'Meal Take Date',
@@ -98,6 +92,16 @@ class DayWiseMeal extends React.Component{
                 sortable: true,
             }, 
             {
+                name: 'Delivery Charge',
+                selector: 'delivery_charge',
+                sortable: true,
+            },
+            {
+                name: 'Delivery Partner',
+                selector: row => row.delivery_partner?.name || 'Awaiting assignment',
+                sortable: true,
+            },
+            {
                 name: 'Home Delivery',
                 selector: 'is_parcel',
                 sortable: true,
@@ -117,6 +121,7 @@ class DayWiseMeal extends React.Component{
                         <label>From <input value={from_date} onChange={(e)=> this.handleDateChange('from_date', e.target.value)} className="form-control form-control-sm" type="date"/></label>
                         <label>To <input value={to_date} onChange={(e)=> this.handleDateChange('to_date', e.target.value)} className="form-control form-control-sm" type="date"/></label>
                         <button onClick={this.resetForm} className="btn btn-sm btn-outline-secondary">Reset dates</button>
+                        {filterError && <p className="field-error w-100" role="alert">{filterError}</p>}
                     </div>
                 </div>
                 <hr/>

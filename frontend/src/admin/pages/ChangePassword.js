@@ -95,7 +95,7 @@ class ChangePassword extends Component {
         return (
             <Fragment>
                 <SideBar title="Change Password">
-                    <Container className="animated zoomIn">
+                    <Container className="animated zoomIn admin-form-page">
                                 <h4 className="text-danger mb-5">Change Password</h4>
                                 <Form onSubmit={this.ChangePassword}>
                                     <Form.Group className="mb-3" controlId="formBasicPassword">

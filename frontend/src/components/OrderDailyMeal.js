@@ -7,6 +7,7 @@ import confirmAction from '../utils/confirmAction';
 import {Navigate} from 'react-router-dom';
 import cogoToast from '../utils/cogoToast';
 import {getFieldErrors, getFormError} from '../utils/formValidation';
+import {getCurrentMonthDateRange} from '../utils/dateRange';
 
 function getNextMealDate() {
     const date = new Date();
@@ -21,6 +22,8 @@ class UserList extends React.Component{
         state={
             dataTable : [],
             meal_given_date: getNextMealDate(),
+            ...getCurrentMonthDateRange(),
+            filterError: '',
             lunch : '0',
             dinner : '0',
             notes : '',
@@ -29,6 +32,10 @@ class UserList extends React.Component{
             editID:"",
             user_id : "",
             token_no : "",
+            delivery_charge: '0',
+            existingOrderIsParcel: false,
+            defaultDeliveryCharge: null,
+            deliveryConfigError: '',
             isDisabled : false,
             modalTitle : 'Order Meal',
             btnText : 'Save Order',
@@ -46,24 +53,70 @@ class UserList extends React.Component{
          const name = localStorage.getItem('name');
          this.setState({user_id : user_id, token_no : token_no, name: name}, () => {
              this.loadOrdersForDate(this.state.meal_given_date);
+             this.loadOrdersByDateRange();
          });
+         this.loadDeliveryConfig();
      }
+
+    loadDeliveryConfig=()=>{
+        Axios.get(API.GetDeliveryConfig)
+            .then(({data})=>{
+                const charge = Number(data.default_charge);
+                if (!Number.isInteger(charge) || charge < 0) {
+                    this.setState({deliveryConfigError: 'The delivery charge is not configured correctly.'});
+                    return;
+                }
+                this.setState({defaultDeliveryCharge: charge, deliveryConfigError: ''});
+            })
+            .catch(error=>{
+                this.setState({
+                    deliveryConfigError: getFormError(error, 'Unable to load the delivery charge.'),
+                });
+            });
+    }
 
     loadOrdersForDate=(date)=>{
          const {user_id, token_no} = this.state;
          Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date}})
          .then(response=>{
           if (this.state.meal_given_date !== date) return;
-             this.setState({
-                 dataTable: response.data,
-                 isDisabled: response.data.length !== 0,
-             });
+             this.setState({isDisabled: response.data.length !== 0});
          })
          .catch(error=>{
           if (this.state.meal_given_date !== date) return;
-          this.setState({dataTable: [], isDisabled : false});
+          this.setState({isDisabled: false});
          });
      }
+
+    loadOrdersByDateRange=()=>{
+         const {user_id, token_no, from_date, to_date} = this.state;
+         if (!user_id || !token_no || !from_date || !to_date) return;
+         if (from_date > to_date) {
+             this.setState({filterError: 'The start date must be on or before the end date.'});
+             return;
+         }
+
+         this.setState({filterError: ''});
+         Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {from_date, to_date}})
+             .then(response=>{
+                 if (this.state.from_date === from_date && this.state.to_date === to_date) {
+                     this.setState({dataTable: response.data});
+                 }
+             })
+             .catch(error=>{
+                 if (this.state.from_date === from_date && this.state.to_date === to_date) {
+                     this.setState({filterError: getFormError(error, 'Unable to load meal orders.')});
+                 }
+             });
+     }
+
+    handleOrderDateFilterChange=(field, value)=>{
+        this.setState({[field]: value}, this.loadOrdersByDateRange);
+    }
+
+    resetOrderDateFilter=()=>{
+        this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.loadOrdersByDateRange);
+    }
 
     onMealDateChange=(event)=>{
         const meal_given_date = event.target.value;
@@ -73,7 +126,7 @@ class UserList extends React.Component{
             formError: '',
         }, () => {
             if (meal_given_date) this.loadOrdersForDate(meal_given_date);
-            else this.setState({dataTable: [], isDisabled: false});
+            else this.setState({isDisabled: false});
         });
     }
 
@@ -83,6 +136,10 @@ class UserList extends React.Component{
         const errors = {};
         const lunchQuantity = Number(lunch);
         const dinnerQuantity = Number(dinner);
+        if (yes && this.state.defaultDeliveryCharge === null && !(editID && this.state.existingOrderIsParcel)) {
+            this.setState({formError: this.state.deliveryConfigError || 'Unable to confirm the delivery charge.'});
+            return;
+        }
         if (!meal_given_date) errors.meal_given_date = 'Choose a meal date.';
         else if (meal_given_date < getNextMealDate()) errors.meal_given_date = 'Choose tomorrow or a later date.';
         if (lunchQuantity === 0 && dinnerQuantity === 0) errors.meal = 'Choose at least one meal quantity.';
@@ -160,7 +217,7 @@ class UserList extends React.Component{
      }
     }
     resetForm=()=>{
-        this.setState({ lunch : '0', dinner : '0', yes : false, no : true, notes: '', btnText : 'Save Order', modalTitle : 'Order Meal', editID : '', deleteID : '', errors: {}, formError: '', saving: false});
+        this.setState({ lunch : '0', dinner : '0', yes : false, no : true, notes: '', delivery_charge: '0', existingOrderIsParcel: false, btnText : 'Save Order', modalTitle : 'Order Meal', editID : '', deleteID : '', errors: {}, formError: '', saving: false});
     }
 
     handleClose=()=>{
@@ -246,6 +303,8 @@ class UserList extends React.Component{
                             lunch: order.lunch,
                             dinner: order.dinner,
                             notes : order.notes,
+                            delivery_charge: String(order.delivery_charge ?? 0),
+                            existingOrderIsParcel: order.is_parcel === 'Yes',
                             meal_given_date: order.meal_given_date,
                         })
                  })
@@ -255,7 +314,7 @@ class UserList extends React.Component{
 
     }
  render(){
-    const {lunch, dinner, notes, yes, no, btnText, show, name, token_no, isDisabled, undoBtn, meal_given_date, editID} = this.state;
+    const {lunch, dinner, notes, yes, no, btnText, show, name, token_no, isDisabled, undoBtn, meal_given_date, editID, from_date, to_date, filterError} = this.state;
 
  	const columns = [
             {
@@ -295,27 +354,39 @@ class UserList extends React.Component{
                 sortable: true,
             }, 
             {
+                name: 'Delivery Charge',
+                selector: 'delivery_charge',
+                sortable: true,
+            },
+            {
+                name: 'Delivery Partner',
+                selector: row => row.delivery_partner?.name || 'Awaiting assignment',
+                sortable: true,
+            },
+            {
                 name: 'Status',
                 selector: 'status',
                 sortable: true,
                 
             }, 
             {
-                name: 'Delete',
+                name: 'Action',
                 selector: 'id',
                 sortable: false,
-                cell: row => <button onClick={async()=>{
-                    if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
-                        this.deleteIconOnClick(row.id);
-                    }
-                   }}
-                  className="btn btn-sm text-danger"><i className="fa fa-trash-alt"/></button>
-            },
-            {
-                name: 'Edit',
-                selector: 'id',
-                sortable: false,
-                cell: row => <button onClick={this.editIconOnClick.bind(this,row.id)}  className="btn btn-sm text-success"><i className="fa fa-edit"/></button>
+                cell: row => (
+                    <div className="d-flex align-items-center gap-1">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit meal order">
+                            <i className="fa fa-edit"/>
+                        </button>
+                        <button type="button" onClick={async()=>{
+                            if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
+                                this.deleteIconOnClick(row.id);
+                            }
+                        }} className="btn btn-sm text-danger" aria-label="Delete meal order">
+                            <i className="fa fa-trash-alt"/>
+                        </button>
+                    </div>
+                )
             },
         ];
  	return(
@@ -325,6 +396,12 @@ class UserList extends React.Component{
                                            <p className= {undoBtn + " text-center text-success"} > <strong>Your today order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
                                             <center><button onClick={this.handleOpen} className="btn btn-info" disabled={isDisabled}>Order Meal</button></center>
                                             <hr className="bg-secondary"/>
+                                            <div className="report-date-filters">
+                                                <label>From <input value={from_date} onChange={(event)=>this.handleOrderDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
+                                                <label>To <input value={to_date} onChange={(event)=>this.handleOrderDateFilterChange('to_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
+                                                <button type="button" onClick={this.resetOrderDateFilter} className="btn btn-sm btn-outline-secondary">Reset dates</button>
+                                                {filterError && <p className="field-error w-100" role="alert">{filterError}</p>}
+                                            </div>
                                                 <ResponsiveDataTable
                                                     noHeader={true}
                                                     paginationPerPage={5}
@@ -340,9 +417,9 @@ class UserList extends React.Component{
                     </Modal.Header>
                     <Modal.Body className="meal-order-modal">
                         <label className="form-label"><b>Your Name</b></label>
-                        <input value={name} disabled className="form-control form-control-sm" type="text"/> 
+                        <input value={name} disabled className="form-control form-control-sm member-order-readonly" type="text"/>
                         <label className="form-label "><b>Your Token No</b></label>
-                        <input value={token_no} disabled className="form-control form-control-sm" type="text"/>
+                        <input value={token_no} disabled className="form-control form-control-sm member-order-readonly" type="text"/>
                         <label className="form-label"><b>Meal Order Date</b></label>
                         <input
                            value={meal_given_date}
@@ -372,6 +449,15 @@ class UserList extends React.Component{
                         <label className="form-label"><b>Do you want to take home delivery?</b></label><br/>
                         <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('Yes')} checked={yes}/> Yes</label><br/>
                         <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('No')} checked={no}/> No</label><br/>
+                        {yes && (
+                            <p className="mt-1 mb-3 text-muted" role={this.state.deliveryConfigError ? 'alert' : 'status'}>
+                                {editID && this.state.existingOrderIsParcel
+                                    ? `Delivery charge for this order: ${this.state.delivery_charge} TK`
+                                    : this.state.defaultDeliveryCharge !== null
+                                        ? `Delivery charge: ${this.state.defaultDeliveryCharge} TK`
+                                        : this.state.deliveryConfigError || 'Loading delivery charge...'}
+                            </p>
+                        )}
                         <label className="form-label"><b>Add Notes (If Any)</b></label><br/>
                         <textarea className={`form-control form-control-sm ${this.state.errors.notes ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.notes)} onChange={(e)=> {this.setState({notes:e.target.value, errors: {...this.state.errors, notes: ''}, formError: ''})}} value={notes} placeholder="Enter your notes.."/>
                         {this.state.errors.notes && <p className="field-error" role="alert">{this.state.errors.notes}</p>}

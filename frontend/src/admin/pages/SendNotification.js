@@ -10,6 +10,7 @@ import confirmAction from '../../utils/confirmAction';
 import ResponsiveDataTable from '../../components/ResponsiveDataTable';
 import RichTextEditor from '../../components/RichTextEditor';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 function hasRichTextContent(value) {
 	return value.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;/gi, ' ').trim().length > 0;
@@ -32,6 +33,8 @@ class SendNotification extends React.Component{
 		sender_email : '',
 		receivers : '',
 		data : [],
+		...getCurrentMonthDateRange(),
+		filterError : '',
 		show : false,
 		editID : '',
 		errors : {},
@@ -52,13 +55,32 @@ class SendNotification extends React.Component{
         	this.setState({author_id: id, sender_email:email, sender_mobile:phone});
         }
 
-        Axios.get(API.GetAllNotificationForAdmin + id)
-        .then(res=>{
-        	this.setState({data : res.data});
-        })
-        .catch(err=>{
+        if (id) this.filterByDate();
+	}
 
-        });
+	filterByDate=()=>{
+		const id = localStorage.getItem('id');
+		const {from_date, to_date} = this.state;
+		if (!from_date || !to_date) {
+			this.setState({filterError: 'Choose both dates to filter message history.'});
+			return;
+		}
+		if (from_date > to_date) {
+			this.setState({filterError: 'The start date must be on or before the end date.'});
+			return;
+		}
+		this.setState({filterError: ''});
+		Axios.get(API.GetAllNotificationForAdmin + id, {params: {from_date, to_date}})
+			.then((response) => this.setState({data: response.data}))
+			.catch((error) => this.setState({filterError: getFormError(error, 'Unable to load message history.')}));
+	}
+
+	handleDateFilterChange=(field, value)=>{
+		this.setState({[field]: value}, this.filterByDate);
+	}
+
+	resetDateFilter=()=>{
+		this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.filterByDate);
 	}
 
 	SendMessage=(e)=>{
@@ -89,6 +111,7 @@ class SendNotification extends React.Component{
 								isDisabled : false, 
 							});
 							this.clearForm();
+							   this.filterByDate();
 	                   }
 	                   else
 	                   {
@@ -142,6 +165,7 @@ class SendNotification extends React.Component{
 			 		{
 			 			cogoToast.success('Message has been sent...');
 			 			this.clearForm();
+						this.filterByDate();
 			 		}
 			 		else {
 						this.setState({formError: 'The notification could not be sent. Please try again.'});
@@ -263,7 +287,7 @@ EditNotification=()=>{
 }
 
  render(){
- 	const {data, show, showReceiver, customChecked, allChecked, author_name, msg_title, msg_body, sender_email, sender_mobile, receivers} = this.state;
+		const {data, show, showReceiver, customChecked, allChecked, author_name, msg_title, msg_body, sender_email, sender_mobile, receivers, from_date, to_date, filterError} = this.state;
  	const columns = [
             {
                 name: 'Author',
@@ -291,21 +315,23 @@ EditNotification=()=>{
                 sortable: true,
             }, 
             {
-                name: 'Delete',
+                name: 'Action',
                 selector: 'id',
                 sortable: false,
-                cell: row => <button onClick={async()=>{
-                   if(await confirmAction({title: 'Delete this message?', text: 'This action cannot be undone.', confirmButtonText: 'Delete message'})) {
-                       this.deleteIconOnClick(row.id);
-                   }
-                  }}
-                  className="btn btn-sm text-danger"><i className="fa fa-trash-alt"/></button>
-            },
-            {
-                name: 'Edit',
-                selector: 'id',
-                sortable: false,
-                cell: row => <button onClick={this.editIconOnClick.bind(this,row.id)}  className="btn btn-sm text-success"><i className="fa fa-edit"/></button>
+                cell: row => (
+                    <div className="d-flex align-items-center gap-1">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit notification">
+                            <i className="fa fa-edit"/>
+                        </button>
+                        <button type="button" onClick={async()=>{
+                            if(await confirmAction({title: 'Delete this message?', text: 'This action cannot be undone.', confirmButtonText: 'Delete message'})) {
+                                this.deleteIconOnClick(row.id);
+                            }
+                        }} className="btn btn-sm text-danger" aria-label="Delete notification">
+                            <i className="fa fa-trash-alt"/>
+                        </button>
+                    </div>
+                )
             },
         ];
  	return(
@@ -358,8 +384,10 @@ EditNotification=()=>{
 					{this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-			      <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
-				  <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary m-2">Clear</button>
+			      <div className="d-flex align-items-center gap-2 mt-3">
+			        <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
+				    <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary">Clear</button>
+			      </div>
 			    </form>   
 
 
@@ -400,8 +428,10 @@ EditNotification=()=>{
 					{this.state.errors.email_body && <p className="field-error" role="alert">{this.state.errors.email_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-			      <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
-			      <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary m-2">Clear</button>
+			      <div className="d-flex align-items-center gap-2 mt-3">
+			        <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
+			        <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary">Clear</button>
+			      </div>
 			    </form> 
 			</div>
 			)}
@@ -418,6 +448,12 @@ EditNotification=()=>{
 		<div>
 			<div className="m-4">
 			<h4 className="text-danger"><center>All Sending Notification List</center></h4><hr/>
+				  <div className="report-date-filters">
+					<label>From <input value={from_date} onChange={(event)=>this.handleDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
+					<label>To <input value={to_date} onChange={(event)=>this.handleDateFilterChange('to_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
+					<button type="button" onClick={this.resetDateFilter} className="btn btn-sm btn-outline-secondary">Reset dates</button>
+					{filterError && <p className="field-error w-100" role="alert">{filterError}</p>}
+				  </div>
 				  <ResponsiveDataTable
 	                noHeader={true}
 	                paginationPerPage={5}

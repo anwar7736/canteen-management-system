@@ -4,6 +4,7 @@ import ResponsiveDataTable from './ResponsiveDataTable';
 import Axios from 'axios';
 import API from '../api/API';
 import cogoToast from '../utils/cogoToast';
+import {getCurrentMonthPeriod} from '../utils/dateRange';
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -11,7 +12,7 @@ class MonthlyReport extends React.Component{
         state={
             dataTable : [],
             token_no   : '',
-            selected_period : '',
+            selected_period : getCurrentMonthPeriod(),
 
         }
 
@@ -19,19 +20,11 @@ class MonthlyReport extends React.Component{
          const token_no = localStorage.getItem('token_no');
          this.setState({token_no : token_no});
 
-         Axios.get(API.GetAllMonthlyStatement + token_no)
-         .then(response=>{
-             this.setState({dataTable : response.data});
-
-         })
-         .catch(error=>{
-            cogoToast.error(error?.response?.data?.message || 'Unable to load monthly statements.');
-         });
+         this.setState({token_no}, () => this.filter(this.state.selected_period));
      }
 
        resetForm=()=>{
-            this.setState({selected_period: ''});
-            this.componentDidMount();
+            this.setState({selected_period: getCurrentMonthPeriod()}, () => this.filter(this.state.selected_period));
         }
      
       filter=(period)=>{
@@ -94,6 +87,11 @@ class MonthlyReport extends React.Component{
                 selector: 'dinner_cost',
                 sortable: true,
             }, 
+            {
+                name: 'Delivery Charge',
+                selector: 'total_delivery_charge',
+                sortable: true,
+            },
             {
                 name: 'Total Meal',
                 selector: 'total_meal',

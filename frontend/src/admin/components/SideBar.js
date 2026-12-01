@@ -4,11 +4,12 @@ import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faCartShopping, faChartLine,
     faChevronRight, faCoins, faEnvelope, faGear, faHouse,
-    faKey, faPowerOff, faUserGroup, faCreditCard,
+    faKey, faPowerOff, faUserGroup, faCreditCard, faTruck,
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
 import API from './../api/api';
 import {signOut} from 'next-auth/react';
+import {rememberSidebarScroll, restoreSidebarScroll} from '../../utils/sidebarScroll';
 
 const navigation = [
     {to: '/admin', label: 'Overview', icon: faHouse, end: true},
@@ -18,6 +19,7 @@ const navigation = [
     {to: '/admin/send_notification', label: 'Messages', icon: faEnvelope},
     {to: '/admin/make_payment', label: 'Payments', icon: faCartShopping},
     {to: '/admin/order_daily_meal', label: 'Meal orders', icon: faChevronRight},
+    {to: '/admin/delivery_management', label: 'Delivery management', icon: faTruck},
     {to: '/admin/day_wise_meal_report', label: 'Meal reports', icon: faChartLine},
     {to: '/admin/daily_bazar_cost', label: 'Market costs', icon: faCoins},
     {to: '/admin/billing', label: 'Subscription & billing', icon: faCreditCard},
@@ -36,6 +38,7 @@ class SideBar extends Component {
     }
 
     componentDidMount() {
+        restoreSidebarScroll();
         if (!localStorage.getItem('login')) return;
 
         window.addEventListener('shop-logo-updated', this.handleShopLogoUpdated);
@@ -129,7 +132,8 @@ class SideBar extends Component {
                                 to={to}
                                 end={end}
                                 className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                                onClick={() => {
+                                onClick={(event) => {
+                                    rememberSidebarScroll(event.currentTarget.pathname);
                                     if (label === 'Notifications') this.changeLatest();
                                     this.setState({sideNav: false});
                                 }}
@@ -149,14 +153,20 @@ class SideBar extends Component {
                         <NavLink
                             to="/admin/changePassword"
                             className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                            onClick={() => this.setState({sideNav: false})}
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
+                                this.setState({sideNav: false});
+                            }}
                         >
                             <FontAwesomeIcon icon={faKey}/><span>Change password</span>
                         </NavLink>
                         <NavLink
                             to="/admin/settings"
                             className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                            onClick={() => this.setState({sideNav: false})}
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
+                                this.setState({sideNav: false});
+                            }}
                         >
                             <FontAwesomeIcon icon={faGear}/><span>Settings</span>
                         </NavLink>

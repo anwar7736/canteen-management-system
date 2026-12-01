@@ -16,10 +16,12 @@ class DailyBazarCostController extends Controller
 
     function GetBazarCostByDate(Request $req)
     {
-        $from_date = $req->from_date;
-        $to_date   = $req->to_date;
+        $validated = $req->validate([
+            'from_date' => ['required', 'date_format:Y-m-d'],
+            'to_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ]);
 
-        $data = DailyBazarCost::whereBetween('date', [$from_date, $to_date])->get();
+        $data = DailyBazarCost::whereBetween('date', [$validated['from_date'], $validated['to_date']])->get();
         return $data;
     }
     

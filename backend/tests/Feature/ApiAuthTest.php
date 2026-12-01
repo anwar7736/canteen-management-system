@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\OTPModel;
 use App\Models\MonthlyStatement;
+use App\Models\DeliveryPartner;
 use App\Models\MemberSignupVerification;
 use App\Models\Tenant;
 use App\Models\TenantSignupVerification;
@@ -11,6 +12,7 @@ use App\Models\TenantSubscription;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\MealRate;
+use App\Models\TenantDeliverySetting;
 use App\Models\User;
 use App\Http\Controllers\OrderMealController;
 use App\Tenancy\TenantContext;
@@ -82,6 +84,62 @@ class ApiAuthTest extends TestCase
         $this->withHeader('X-Tenant-Slug', $tenant->slug)
             ->getJson('/api/GetNotificationDetail/'.$notificationId)
             ->assertForbidden();
+    }
+
+    public function test_admin_notification_history_filters_by_date_range(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Notification History Canteen',
+            'slug' => 'notification-history-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        $author = $this->createUser('admin', 'notification-history-author');
+        $plan = SubscriptionPlan::create([
+            'name' => 'Notification History Plan',
+            'slug' => 'notification-history-plan',
+            'price' => 100,
+            'currency' => 'BDT',
+            'interval' => 'monthly',
+            'trial_days' => 0,
+            'active' => true,
+        ]);
+        TenantSubscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
+        $baseNotification = [
+            'tenant_id' => $tenant->id,
+            'author_id' => $author->id,
+            'author_name' => $author->name,
+            'msg_body' => '<p>Kitchen update.</p>',
+            'create_time' => '12:00:00',
+        ];
+        DB::table('notifications')->insert([
+            ...$baseNotification,
+            'msg_title' => 'In range',
+            'create_date' => '2026-12-01',
+        ]);
+        DB::table('notifications')->insert([
+            ...$baseNotification,
+            'msg_title' => 'Outside range',
+            'create_date' => '2026-11-30',
+        ]);
+        $token = $author->createToken('notification-history-test', ['admin'])->plainTextToken;
+
+        $this->withToken($token)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/GetAllNotificationForAdmin/'.$author->id.'?from_date=2026-12-01&to_date=2026-12-31')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.msg_title', 'In range');
+
+        $this->withToken($token)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/GetAllNotificationForAdmin/'.$author->id.'?from_date=2026-12-31&to_date=2026-12-01')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('to_date');
     }
 
     public function test_user_login_issues_a_sanctum_token_and_cannot_access_admin_routes(): void
@@ -390,10 +448,23 @@ class ApiAuthTest extends TestCase
             'meal_given_date' => $date,
         ]);
 
+        $nextDate = '2027-01-21';
+        $this->withToken($token)->postJson('/api/AdminOrderDailyMeal', [
+            'token_no' => (string) $member->token_no,
+            'lunch' => 0,
+            'dinner' => 1,
+            'parcel' => 0,
+            'meal_given_date' => $nextDate,
+        ])->assertOk();
+
         $this->withToken($token)
             ->getJson('/api/GetTodayAllOrderInfo?date='.$date)
             ->assertOk()
             ->assertJsonCount(1);
+        $this->withToken($token)
+            ->getJson('/api/GetTodayAllOrderInfo?from_date='.$date.'&to_date='.$nextDate)
+            ->assertOk()
+            ->assertJsonCount(2);
     }
 
     public function test_users_can_place_orders_for_selected_future_dates_only(): void
@@ -463,11 +534,256 @@ class ApiAuthTest extends TestCase
             ->getJson('/api/GetTodayOrderInfo/'.$user->id.'/'.$user->token_no.'?date='.$futureDate)
             ->assertOk()
             ->assertJsonPath('0.meal_given_date', $futureDate);
+        $this->withToken($token)
+            ->getJson('/api/GetTodayOrderInfo/'.$user->id.'/'.$user->token_no.'?from_date='.$futureDate.'&to_date='.$futureDate)
+            ->assertOk()
+            ->assertJsonPath('0.meal_given_date', $futureDate);
 
         $this->withToken($token)
             ->postJson('/api/OrderDailyMeal', array_merge($order, ['meal_given_date' => $today]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('meal_given_date');
+    }
+
+    public function test_admin_delivery_management_is_tenant_scoped_and_keeps_inactive_partners(): void
+    {
+        $admin = $this->createUser('admin', 'delivery-management-admin');
+        $tenant = Tenant::findOrFail($admin->tenant_id);
+        $token = $admin->createToken('delivery-management-test', ['admin'])->plainTextToken;
+        $otherTenant = Tenant::create([
+            'name' => 'Other Delivery Workspace',
+            'slug' => 'other-delivery-workspace',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($otherTenant);
+        $otherPartner = DeliveryPartner::create([
+            'name' => 'Other tenant courier',
+            'phone' => '01700000000',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+
+        $this->withToken($token)
+            ->getJson('/api/delivery/management')
+            ->assertOk()
+            ->assertJsonPath('default_charge', 10)
+            ->assertJsonCount(0, 'partners');
+
+        $this->withToken($token)
+            ->putJson('/api/delivery/settings', ['default_charge' => 25])
+            ->assertOk()
+            ->assertJsonPath('default_charge', 25);
+
+        $partner = $this->withToken($token)
+            ->postJson('/api/delivery/partners', [
+                'name' => 'Local Courier',
+                'phone' => '01711111111',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('status', 'active')
+            ->json();
+
+        $this->withToken($token)
+            ->putJson('/api/delivery/partners/'.$partner['id'], [
+                'name' => 'Local Courier Updated',
+                'phone' => '01711111111',
+                'status' => 'inactive',
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'inactive');
+
+        $this->withToken($token)
+            ->getJson('/api/delivery/management')
+            ->assertOk()
+            ->assertJsonCount(1, 'partners')
+            ->assertJsonFragment(['name' => 'Local Courier Updated'])
+            ->assertJsonMissing(['name' => 'Other tenant courier']);
+
+        $this->withToken($token)
+            ->putJson('/api/delivery/partners/'.$otherPartner->id, [
+                'name' => 'Cross-tenant edit',
+                'phone' => '01700000000',
+                'status' => 'active',
+            ])
+            ->assertNotFound();
+    }
+
+    public function test_member_delivery_charge_is_server_configured_and_statement_breaks_it_out(): void
+    {
+        $admin = $this->createUser('admin', 'delivery-charge-admin');
+        $member = $this->createUser('user', 'delivery-charge-member');
+        $tenant = Tenant::findOrFail($member->tenant_id);
+        app(TenantContext::class)->set($tenant);
+        TenantDeliverySetting::updateOrCreate([], ['default_charge' => 25]);
+        MealRate::create([
+            'lunch_expiry_time' => '12:00',
+            'dinner_expiry_time' => '18:00',
+            'lunch_rate' => 100,
+            'lunch_rate_bangla' => '১০০',
+            'dinner_rate' => 100,
+            'dinner_rate_bangla' => '১০০',
+            'total_rate' => 200,
+        ]);
+
+        $userToken = $member->createToken('delivery-charge-member-test', ['user'])->plainTextToken;
+        $futureDate = now('Asia/Dhaka')->addDays(3)->toDateString();
+        $order = [
+            'token_no' => (string) $member->token_no,
+            'lunch' => 1,
+            'dinner' => 0,
+            'parcel' => 1,
+            'meal_given_date' => $futureDate,
+        ];
+
+        $this->withToken($userToken)
+            ->getJson('/api/delivery/config')
+            ->assertOk()
+            ->assertJsonPath('default_charge', 25);
+
+        $this->withToken($userToken)
+            ->postJson('/api/OrderDailyMeal', $order + ['delivery_charge' => 1])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('delivery_charge');
+
+        $this->withToken($userToken)
+            ->postJson('/api/OrderDailyMeal', $order)
+            ->assertOk();
+
+        $orderId = DB::table('order_meals')->where('user_id', $member->id)->value('id');
+        $this->assertDatabaseHas('order_meals', [
+            'id' => $orderId,
+            'delivery_charge' => 25,
+            'total_amount' => 125,
+        ]);
+
+        Sanctum::actingAs($admin, ['admin']);
+        $this->postJson('/api/ChangeMealStatus', [
+            'order_id' => $orderId,
+            'meal_status' => 'Completed',
+        ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('monthly_statements', [
+            'tenant_id' => $tenant->id,
+            'token_no' => $member->token_no,
+            'total_delivery_charge' => 25,
+            'total_cost' => 125,
+        ]);
+    }
+
+    public function test_admin_can_assign_a_partner_and_override_a_home_delivery_charge(): void
+    {
+        $admin = $this->createUser('admin', 'delivery-order-admin');
+        $member = $this->createUser('user', 'delivery-order-member');
+        $tenant = Tenant::findOrFail($admin->tenant_id);
+        app(TenantContext::class)->set($tenant);
+        TenantDeliverySetting::updateOrCreate([], ['default_charge' => 10]);
+        $partner = DeliveryPartner::create([
+            'name' => 'Canteen Courier',
+            'phone' => '01722222222',
+            'status' => 'active',
+        ]);
+        $otherTenant = Tenant::create([
+            'name' => 'Foreign Courier Workspace',
+            'slug' => 'foreign-courier-workspace',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($otherTenant);
+        $foreignPartner = DeliveryPartner::create([
+            'name' => 'Foreign Courier',
+            'phone' => '01733333333',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        MealRate::create([
+            'lunch_expiry_time' => '12:00',
+            'dinner_expiry_time' => '18:00',
+            'lunch_rate' => 100,
+            'lunch_rate_bangla' => '১০০',
+            'dinner_rate' => 100,
+            'dinner_rate_bangla' => '১০০',
+            'total_rate' => 200,
+        ]);
+
+        $token = $admin->createToken('delivery-order-admin-test', ['admin'])->plainTextToken;
+        $date = now('Asia/Dhaka')->addDays(3)->toDateString();
+        $this->withToken($token)
+            ->postJson('/api/AdminOrderDailyMeal', [
+                'token_no' => (string) $member->token_no,
+                'lunch' => 1,
+                'dinner' => 0,
+                'parcel' => 1,
+                'delivery_partner_id' => $foreignPartner->id,
+                'delivery_charge' => 30,
+                'meal_given_date' => $date,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('delivery_partner_id');
+
+        $this->withToken($token)
+            ->postJson('/api/AdminOrderDailyMeal', [
+                'token_no' => (string) $member->token_no,
+                'lunch' => 1,
+                'dinner' => 0,
+                'parcel' => 1,
+                'delivery_partner_id' => $partner->id,
+                'delivery_charge' => 30,
+                'meal_given_date' => $date,
+            ])
+            ->assertOk();
+
+        $orderId = DB::table('order_meals')->where('user_id', $member->id)->value('id');
+        $this->assertDatabaseHas('order_meals', [
+            'id' => $orderId,
+            'delivery_partner_id' => $partner->id,
+            'delivery_charge' => 30,
+            'total_amount' => 130,
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/GetTodayAllOrderInfo?date='.$date)
+            ->assertOk()
+            ->assertJsonPath('0.delivery_partner.name', 'Canteen Courier');
+
+        $this->withToken($token)
+            ->postJson('/api/ChangeMealStatus', [
+                'order_id' => $orderId,
+                'meal_status' => 'Completed',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('monthly_statements', [
+            'tenant_id' => $tenant->id,
+            'token_no' => $member->token_no,
+            'total_delivery_charge' => 30,
+            'total_cost' => 130,
+        ]);
+
+        $this->withToken($token)
+            ->postJson('/api/AdminChangeOrderedMeal', [
+                'order_id' => $orderId,
+                'token_no' => (string) $member->token_no,
+                'lunch' => 1,
+                'dinner' => 0,
+                'parcel' => 1,
+                'delivery_partner_id' => $partner->id,
+                'delivery_charge' => 35,
+                'meal_given_date' => $date,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('order_meals', [
+            'id' => $orderId,
+            'delivery_partner_id' => $partner->id,
+            'delivery_charge' => 35,
+            'total_amount' => 135,
+        ]);
+        $this->assertDatabaseHas('monthly_statements', [
+            'tenant_id' => $tenant->id,
+            'token_no' => $member->token_no,
+            'total_delivery_charge' => 35,
+            'total_cost' => 135,
+        ]);
     }
 
     public function test_platform_admin_can_create_update_and_delete_tenant_users_and_workspaces(): void
@@ -1055,7 +1371,7 @@ class ApiAuthTest extends TestCase
             'delivery_charge' => 0,
             'total_amount' => 10,
             'is_parcel' => 'No',
-            'status' => 'Processing',
+            'status' => 'Completed',
             'meal_given_date' => now('Asia/Dhaka')->toDateString(),
         ];
         $orderId = DB::table('order_meals')->insertGetId($order);
@@ -1099,7 +1415,7 @@ class ApiAuthTest extends TestCase
                 'delivery_charge' => 5,
                 'total_amount' => 45,
                 'is_parcel' => 'Yes',
-                'status' => 'Processing',
+                'status' => 'Completed',
                 'meal_given_date' => $date,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -1116,7 +1432,7 @@ class ApiAuthTest extends TestCase
                 'delivery_charge' => 0,
                 'total_amount' => 70,
                 'is_parcel' => 'No',
-                'status' => 'Processing',
+                'status' => 'Pending',
                 'meal_given_date' => $date,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -1133,7 +1449,22 @@ class ApiAuthTest extends TestCase
             'phone' => $user->phone,
             'amount' => 25,
             'transaction_id' => 'SUMMARY-TEST-TRANSACTION',
-            'status' => 'Paid',
+            'status' => 'Complete',
+            'currency' => 'BDT',
+            'payment_date' => $date,
+            'payment_time' => $now->format('h:i:sa'),
+        ]);
+        DB::table('payments')->insert([
+            'tenant_id' => $user->tenant_id,
+            'year' => $now->year,
+            'month' => $now->format('F'),
+            'name' => $user->name,
+            'token_no' => (string) $user->token_no,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'amount' => 100,
+            'transaction_id' => 'SUMMARY-PROCESSING-TEST',
+            'status' => 'Processing',
             'currency' => 'BDT',
             'payment_date' => $date,
             'payment_time' => $now->format('h:i:sa'),
@@ -1163,12 +1494,77 @@ class ApiAuthTest extends TestCase
         DB::disableQueryLog();
 
         $this->assertSame(1, $orderAggregateQueries);
-        $this->assertSame(3, (int) $summary['total_lunch']);
-        $this->assertSame(4, (int) $summary['total_dinner']);
-        $this->assertEquals(115, $summary['total_cost']);
+        $this->assertSame(2, (int) $summary['total_lunch']);
+        $this->assertSame(1, (int) $summary['total_dinner']);
+        $this->assertEquals(45, $summary['total_cost']);
         $this->assertEquals(25, $summary['total_payment']);
-        $this->assertEquals(90, $summary['give']);
+        $this->assertEquals(20, $summary['give']);
         $this->assertEquals(0, $summary['take']);
+    }
+
+    public function test_order_status_updates_recalculate_monthly_totals(): void
+    {
+        $admin = $this->createUser('admin', 'order-status-admin');
+        $member = $this->createUser('user', 'order-status-member');
+        $date = now('Asia/Dhaka')->toDateString();
+        $year = now('Asia/Dhaka')->year;
+        $month = now('Asia/Dhaka')->format('F');
+
+        MealRate::create([
+            'lunch_expiry_time' => '12:00',
+            'dinner_expiry_time' => '18:00',
+            'lunch_rate' => 100,
+            'lunch_rate_bangla' => '১০০',
+            'dinner_rate' => 100,
+            'dinner_rate_bangla' => '১০০',
+            'total_rate' => 200,
+        ]);
+        $orderId = DB::table('order_meals')->insertGetId([
+            'tenant_id' => $member->tenant_id,
+            'user_id' => $member->id,
+            'token_no' => $member->token_no,
+            'lunch' => 1,
+            'lunch_amount' => 100,
+            'dinner' => 0,
+            'dinner_amount' => 0,
+            'total_meal' => 1,
+            'delivery_charge' => 0,
+            'total_amount' => 100,
+            'is_parcel' => 'No',
+            'status' => 'Pending',
+            'meal_given_date' => $date,
+        ]);
+        $token = $admin->createToken('order-status-test', ['admin'])->plainTextToken;
+
+        $completedResponse = $this->withToken($token)->postJson('/api/ChangeMealStatus', [
+            'order_id' => $orderId,
+            'meal_status' => 'Completed',
+        ])->assertOk();
+        $this->assertSame(1, $completedResponse->json());
+
+        $this->assertDatabaseHas('monthly_statements', [
+            'tenant_id' => $member->tenant_id,
+            'token_no' => $member->token_no,
+            'year' => $year,
+            'month' => $month,
+            'total_lunch' => 1,
+            'total_cost' => 100,
+        ]);
+
+        $pendingResponse = $this->withToken($token)->postJson('/api/ChangeMealStatus', [
+            'order_id' => $orderId,
+            'meal_status' => 'Pending',
+        ])->assertOk();
+        $this->assertSame(1, $pendingResponse->json());
+
+        $this->assertDatabaseHas('monthly_statements', [
+            'tenant_id' => $member->tenant_id,
+            'token_no' => $member->token_no,
+            'year' => $year,
+            'month' => $month,
+            'total_lunch' => 0,
+            'total_cost' => 0,
+        ]);
     }
 
     public function test_meal_rate_bangla_labels_are_optional_and_blank_values_persist_safely(): void

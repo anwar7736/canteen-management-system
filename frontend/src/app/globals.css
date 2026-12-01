@@ -503,6 +503,11 @@ html.dark .auth-error {
   z-index: 20;
 }
 
+.user-shell:not(.is-authenticated) .user-sidebar,
+.user-shell:not(.is-authenticated) .user-sidebar-backdrop {
+  display: none;
+}
+
 .user-sidebar,
 .admin-sidebar {
   position: fixed;
@@ -1628,8 +1633,8 @@ a:focus-visible {
     position: absolute !important;
     top: 0;
     left: 0;
-    width: 100% !important;
-    max-width: none !important;
+    width: 85.6mm !important;
+    height: 54mm !important;
     margin: 0 !important;
   }
 
@@ -1647,9 +1652,95 @@ a:focus-visible {
   }
 
   .token-card {
-    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    width: 85.6mm;
+    height: 54mm;
     max-width: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 3mm;
+    border: 0.25mm solid #cbd5e1;
+    border-radius: 2mm;
+    background: #fff;
     box-shadow: none;
+    color: #17243b;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .token-card-header,
+  .token-card-profile {
+    gap: 2mm;
+  }
+
+  .token-card-header {
+    padding-bottom: 1.5mm;
+  }
+
+  .token-card-mark {
+    width: 8mm;
+    height: 8mm;
+    border-radius: 2mm;
+    font-size: 10pt;
+  }
+
+  .token-card-header h2,
+  .token-card-profile h3 {
+    font-size: 9pt;
+  }
+
+  .token-card-eyebrow {
+    margin-bottom: 0.5mm;
+    font-size: 5pt;
+  }
+
+  .token-card-profile {
+    margin: 1.5mm 0;
+  }
+
+  .token-card-photo {
+    width: 14mm;
+    height: 14mm;
+    border-width: 0.5mm;
+  }
+
+  .token-card-details {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1mm;
+  }
+
+  .token-card-details > div {
+    padding: 1mm;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .token-card-details dt {
+    margin-bottom: 0.5mm;
+    font-size: 5pt;
+  }
+
+  .token-card-details dd {
+    font-size: 6pt;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  .token-number {
+    gap: 2mm;
+    margin-top: 1mm;
+    padding: 1.5mm 2mm;
+    border-radius: 1.5mm;
+  }
+
+  .token-number span {
+    font-size: 5pt;
+  }
+
+  .token-number strong {
+    font-size: 9pt;
   }
 }
 
@@ -1719,6 +1810,11 @@ body {
   font-size: clamp(20px, 3vw, 26px);
   font-weight: 800;
   text-align: left !important;
+}
+
+.admin-app-main .admin-form-page > h4 {
+  width: 100%;
+  max-width: 760px;
 }
 
 .user-page-main > .container.animated > h3,
@@ -2609,6 +2705,13 @@ body {
 .meal-order-modal .field-error {
   margin: 5px 0 0;
   overflow-wrap: anywhere;
+}
+
+.member-order-readonly:disabled {
+  cursor: default;
+  caret-color: transparent;
+  pointer-events: none;
+  user-select: none;
 }
 
 .report-date-filters {

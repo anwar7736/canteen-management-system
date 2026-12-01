@@ -5,13 +5,13 @@ import Axios from 'axios';
 import API from '../api/API';
 import cogoToast from '../utils/cogoToast';
 import PaymentResultCard from './PaymentResultCard';
+import {getCurrentMonthDateRange} from '../utils/dateRange';
 class PaymentSummary extends React.Component{
         state={
             dataTable : [],
             allDataTable: [],
             token_no   : '',
-            from_date : '',
-            to_date   : '',
+            ...getCurrentMonthDateRange(),
             callbackStatus: '',
             loadError: '',
             paymentHistoryLoading: false,
@@ -25,36 +25,24 @@ class PaymentSummary extends React.Component{
                  callbackStatus,
                  loadError: '',
                  paymentHistoryLoading: Boolean(callbackStatus),
-             });
+             }, this.filterByDate);
              if (callbackStatus) {
                  const url = new URL(window.location.href);
                  url.searchParams.delete('payment');
                  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
              }
 
-         Axios.get(API.PaymentDetailsByUser + token_no)
-         .then(response=>{
-             this.setState({dataTable : response.data, allDataTable: response.data, paymentHistoryLoading: false});
-
-         })
-         .catch(error=>{
-             const message = error?.response?.data?.message || 'Unable to load payment history.';
-             console.error('Unable to load payment history:', error);
-             this.setState({loadError: message, paymentHistoryLoading: false});
-             cogoToast.error(message);
-         })
      }
 
        resetForm=()=>{
-            this.setState({from_date : '', to_date : ''});
-            this.componentDidMount();
+            this.setState({...getCurrentMonthDateRange()}, this.filterByDate);
         }
      
       handleDateChange=(field, value)=>{
            this.setState({[field]: value}, ()=>{
                const {from_date, to_date} = this.state;
                if (!from_date || !to_date) {
-                   this.setState({dataTable: this.state.allDataTable});
+                   this.setState({loadError: 'Choose both dates to filter payment history.'});
                    return;
                }
                this.filterByDate();
@@ -64,9 +52,10 @@ class PaymentSummary extends React.Component{
       filterByDate=()=>{
            const {token_no, from_date, to_date} = this.state;
            if (from_date > to_date) {
-               cogoToast.warn('The start date must be on or before the end date.');
+               this.setState({loadError: 'The start date must be on or before the end date.'});
                return;
            }
+           this.setState({loadError: ''});
                 let myData = new FormData();
                 myData.append('token_no', token_no);
                 myData.append('from_date', from_date);
@@ -74,9 +63,10 @@ class PaymentSummary extends React.Component{
 
               Axios.post(API.PaymentDetailsFilterByDate, myData)
              .then(response=>{
-                 this.setState({dataTable : response.data});
+                  this.setState({dataTable : response.data, paymentHistoryLoading: false});
              })
              .catch(error=>{
+                 this.setState({paymentHistoryLoading: false, loadError: 'Unable to load payment history.'});
                 cogoToast.error('Something went wrong!');
              })
          } 

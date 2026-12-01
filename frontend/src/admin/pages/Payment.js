@@ -9,6 +9,7 @@ import SideBar from '../components/SideBar';
 import Select2Field from '../../components/Select2Field';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 const PAYMENT_MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -35,8 +36,7 @@ class Payment extends React.Component{
             dataTable : [],
             allDataTable: [],
             token_no   : '',
-            from_date : '',
-            to_date   : '',
+            ...getCurrentMonthDateRange(),
             show : false,
             editID : '',
             token_no : '',
@@ -58,19 +58,11 @@ class Payment extends React.Component{
             {
                 this.setState({redirectStatus: true});
             }
-             Axios.get(API.GetAllPayments)
-             .then(response=>{
-                 this.setState({dataTable : response.data, allDataTable: response.data});
-
-             })
-             .catch(error=>{
-               
-             })
+             this.filterByDate();
      }
 
        resetForm=()=>{
-            this.setState({from_date : '', to_date : '', filterError: ''});
-            this.componentDidMount();
+            this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.filterByDate);
         }
 
         clearForm=()=>{
@@ -82,7 +74,7 @@ class Payment extends React.Component{
        const {from_date, to_date} = this.state;
 
        if (!from_date || !to_date) {
-           this.setState({dataTable: this.state.allDataTable});
+           this.setState({filterError: 'Choose both dates to filter payments.'});
            return;
        }
        if (from_date > to_date) {
@@ -285,22 +277,24 @@ class Payment extends React.Component{
                 selector: 'status',
                 sortable: true,
             }, 
-                        {
-                name: 'Delete',
-                selector: 'id',
-                sortable: false,
-                cell: row => <button onClick={async()=>{
-                   if(await confirmAction({title: 'Delete this payment?', text: 'This action cannot be undone.', confirmButtonText: 'Delete payment'})) {
-                       this.deleteIconOnClick(row.id);
-                   }
-                  }}
-                  className="btn btn-sm text-danger"><i className="fa fa-trash-alt"/></button>
-            },
             {
-                name: 'Edit',
+                name: 'Action',
                 selector: 'id',
                 sortable: false,
-                cell: row => <button onClick={this.editIconOnClick.bind(this,row.id)}  className="btn btn-sm text-success"><i className="fa fa-edit"/></button>
+                cell: row => (
+                    <div className="d-flex align-items-center gap-1">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit payment">
+                            <i className="fa fa-edit"/>
+                        </button>
+                        <button type="button" onClick={async()=>{
+                            if(await confirmAction({title: 'Delete this payment?', text: 'This action cannot be undone.', confirmButtonText: 'Delete payment'})) {
+                                this.deleteIconOnClick(row.id);
+                            }
+                        }} className="btn btn-sm text-danger" aria-label="Delete payment">
+                            <i className="fa fa-trash-alt"/>
+                        </button>
+                    </div>
+                )
             },
         ];
 

@@ -29,9 +29,16 @@ class SubscriptionController extends Controller
             ->get();
     }
 
-    public function current()
+    public function current(Request $request)
     {
         $tenantId = app(TenantContext::class)->id();
+        $today = now('Asia/Dhaka');
+        $validated = $request->validate([
+            'from_date' => ['sometimes', 'required_with:to_date', 'date_format:Y-m-d'],
+            'to_date' => ['sometimes', 'required_with:from_date', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ]);
+        $fromDate = $validated['from_date'] ?? $today->copy()->startOfMonth()->toDateString();
+        $toDate = $validated['to_date'] ?? $today->toDateString();
         $subscription = TenantSubscription::query()
             ->with('plan')
             ->where('tenant_id', $tenantId)
@@ -42,8 +49,9 @@ class SubscriptionController extends Controller
             'subscription' => $subscription,
             'payments' => SubscriptionPayment::query()
                 ->where('tenant_id', $tenantId)
+                ->whereDate('created_at', '>=', $fromDate)
+                ->whereDate('created_at', '<=', $toDate)
                 ->latest('id')
-                ->limit(20)
                 ->get(),
         ]);
     }

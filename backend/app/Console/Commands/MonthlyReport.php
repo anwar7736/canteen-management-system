@@ -47,7 +47,8 @@ class MonthlyReport extends Command
                         $user->name, $month, $year, $statement->total_lunch,
                         $statement->lunch_cost, $statement->total_dinner,
                         $statement->dinner_cost, $statement->total_meal,
-                        $statement->total_cost, $statement->total_payment,
+                        $statement->total_cost - $statement->total_delivery_charge,
+                        $statement->total_delivery_charge, $statement->total_payment,
                         $statement->give
                 ));
             }

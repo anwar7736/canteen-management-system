@@ -4,6 +4,7 @@ import SideBar from '../components/SideBar';
 import API from '../api/api';
 import PaymentResultCard from '../../components/PaymentResultCard';
 import ResponsiveDataTable from '../../components/ResponsiveDataTable';
+import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 function getPaymentResultNotice(result, payment, subscription) {
     const paymentStatus = String(payment?.status || '').toLowerCase();
@@ -71,6 +72,7 @@ class Billing extends Component {
         error: '',
         resultNotice: null,
         resultLoading: false,
+        ...getCurrentMonthDateRange(),
     };
 
     componentDidMount() {
@@ -88,7 +90,10 @@ class Billing extends Component {
         try {
             const [plansResponse, subscriptionResponse] = await Promise.all([
             Axios.get(API.GetSubscriptionPlans),
-            Axios.get(API.GetTenantSubscription),
+            Axios.get(API.GetTenantSubscription, {params: {
+                from_date: this.state.from_date,
+                to_date: this.state.to_date,
+            }}),
             ]);
             const subscription = subscriptionResponse.data?.subscription || null;
             const payments = subscriptionResponse.data?.payments || [];
@@ -130,7 +135,7 @@ class Billing extends Component {
     };
 
     render() {
-        const {plans, subscription, payments, pending, error, resultNotice, resultLoading} = this.state;
+        const {plans, subscription, payments, pending, error, resultNotice, resultLoading, from_date, to_date} = this.state;
         if (resultLoading) {
             return (
                 <SideBar title="Payment status">
@@ -219,6 +224,11 @@ class Billing extends Component {
                     <div className="card mt-3">
                         <div className="card-body">
                             <h5 className="card-title">Payment history</h5>
+                            <div className="report-date-filters mb-3">
+                                <label>From <input type="date" value={from_date} onChange={(event) => this.setState({from_date: event.target.value}, () => this.loadBilling())} className="form-control form-control-sm"/></label>
+                                <label>To <input type="date" value={to_date} onChange={(event) => this.setState({to_date: event.target.value}, () => this.loadBilling())} className="form-control form-control-sm"/></label>
+                                <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => this.setState({...getCurrentMonthDateRange()}, () => this.loadBilling())}>Reset dates</button>
+                            </div>
                             {payments.length === 0 ? (
                                 <p className="text-muted mb-0">No subscription payments yet.</p>
                             ) : (

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCreditCard, faSackDollar } from '@fortawesome/free-solid-svg-icons';
 import ResponsiveDataTable from '../ResponsiveDataTable';
+import { getCurrentMonthDateRange } from '../../utils/dateRange';
 
 type PaymentRecord = {
   id: number;
@@ -42,7 +43,7 @@ function formatDate(value: string | null): string {
 
 function paymentStatusCategory(status: string): 'paid' | 'pending' | 'failed' | 'other' {
   const normalized = status.trim().toLowerCase();
-  if (['paid', 'complete', 'completed', 'processing'].includes(normalized)) return 'paid';
+  if (['paid', 'complete', 'completed'].includes(normalized)) return 'paid';
   if (normalized === 'pending') return 'pending';
   if (['failed', 'canceled', 'cancelled'].includes(normalized)) return 'failed';
   return 'other';
@@ -59,6 +60,7 @@ export default function PlatformPayments() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateRange, setDateRange] = useState(getCurrentMonthDateRange);
 
   const visiblePayments = paymentPage.data.filter((payment) => {
     return statusFilter === 'all' || paymentStatusCategory(payment.status) === statusFilter;
@@ -81,8 +83,18 @@ export default function PlatformPayments() {
     async function loadPayments() {
       setLoading(true);
       setError('');
+      if (!dateRange.from_date || !dateRange.to_date || dateRange.from_date > dateRange.to_date) {
+        setError('Choose a valid date range.');
+        setLoading(false);
+        return;
+      }
       try {
-        const response = await fetch(`/api/backend/platform/payments?page=${page}`, {
+        const params = new URLSearchParams({
+          page: String(page),
+          from_date: dateRange.from_date,
+          to_date: dateRange.to_date,
+        });
+        const response = await fetch(`/api/backend/platform/payments?${params}`, {
           cache: 'no-store',
         });
         const result: unknown = await response.json();
@@ -109,7 +121,7 @@ export default function PlatformPayments() {
     return () => {
       active = false;
     };
-  }, [page]);
+  }, [page, dateRange.from_date, dateRange.to_date]);
 
   return (
     <section className="platform-page">
@@ -126,7 +138,10 @@ export default function PlatformPayments() {
 
         <div className="mb-6 grid gap-4 sm:grid-cols-3">
           <article className="platform-metric-card flex items-start justify-between gap-4">
-            <div><p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">All transactions</p><p className="m-0 text-3xl font-extrabold">{paymentPage.total}</p></div>
+            <div>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">Transactions in period</p>
+              <p className="m-0 text-3xl font-extrabold">{paymentPage.total}</p>
+            </div>
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-50 text-sky-700"><FontAwesomeIcon icon={faCreditCard} /></span>
           </article>
           <article className="platform-metric-card flex items-start justify-between gap-4">
@@ -146,6 +161,22 @@ export default function PlatformPayments() {
             <p className="mb-0 mt-1 text-sm text-slate-400">Search and status filters apply to the currently loaded page.</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <label className="text-sm text-slate-400">From
+              <input className="platform-filter ml-2" type="date" value={dateRange.from_date} onChange={(event) => {
+                setDateRange((current) => ({...current, from_date: event.target.value}));
+                setPage(1);
+              }} />
+            </label>
+            <label className="text-sm text-slate-400">To
+              <input className="platform-filter ml-2" type="date" value={dateRange.to_date} onChange={(event) => {
+                setDateRange((current) => ({...current, to_date: event.target.value}));
+                setPage(1);
+              }} />
+            </label>
+            <button type="button" className="platform-filter" onClick={() => {
+              setDateRange(getCurrentMonthDateRange());
+              setPage(1);
+            }}>Reset dates</button>
             <select className="platform-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by payment status">
               <option value="all">All statuses</option>
               <option value="paid">Paid</option>

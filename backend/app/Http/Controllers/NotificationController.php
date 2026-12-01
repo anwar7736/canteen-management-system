@@ -107,7 +107,12 @@ class NotificationController extends Controller
 
     function GetAllNotificationForAdmin(Request $req)
     {
+        $validated = $req->validate([
+            'from_date' => ['required', 'date_format:Y-m-d'],
+            'to_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ]);
         $notifications = Notify::where('author_id', $req->user()->getKey())
+            ->whereBetween('create_date', [$validated['from_date'], $validated['to_date']])
             ->orderByDesc('id')
             ->get();
         return $notifications;

@@ -33,7 +33,7 @@ class PaymentReminder extends Command
             $tenantContext->set($tenant);
             $paymentsByToken = DB::table('payments')
                 ->where('tenant_id', $tenant->getKey())
-                ->whereNotIn('status', Payment::NON_SETTLED_STATUSES)
+                ->whereIn('status', Payment::SETTLED_STATUSES)
                 ->whereBetween('payment_date', [$firstDay, $lastDay])
                 ->select('token_no')
                 ->selectRaw('SUM(amount) as total_payment')

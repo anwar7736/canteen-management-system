@@ -7,6 +7,7 @@ import cogoToast from '../../utils/cogoToast';
 import SideBar from '../components/SideBar';
 import Select2Field from '../../components/Select2Field';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 class DayWiseMeal extends React.Component{
         state={
@@ -17,8 +18,7 @@ class DayWiseMeal extends React.Component{
             address   : '',
             phone     : '',
             order_id  : '',
-            from_date : '',
-            to_date   : '',
+            ...getCurrentMonthDateRange(),
             token_no  : '',
             total_amount : '',
             total_lunch : '',
@@ -39,14 +39,7 @@ class DayWiseMeal extends React.Component{
 
         componentDidMount=()=>{
 
-         Axios.get(API.GetAllMealDetails)
-         .then(response=>{
-            this.setState({dataTable : response.data, allDataTable: response.data});
-
-         })
-         .catch(error=>{
-           
-         })
+         this.filterByDate();
      }
 
     changeStatus=()=>{
@@ -89,15 +82,14 @@ class DayWiseMeal extends React.Component{
     }
 
        resetForm=()=>{
-            this.setState({from_date : '', to_date : '', token_no : ''});
-            this.componentDidMount();
+            this.setState({...getCurrentMonthDateRange(), token_no: '', formError: ''}, this.filterByDate);
         }
      
       handleFilterChange=(field, value)=>{
           this.setState({[field]: value, formError: ''}, ()=>{
               const {from_date, to_date, token_no} = this.state;
               if (!from_date && !to_date && !token_no) {
-                  this.setState({dataTable: this.state.allDataTable});
+                  this.setState({formError: 'Set a date range or token number to filter meal records.'});
                   return;
               }
               if ((from_date && !to_date) || (!from_date && to_date)) return;
@@ -213,6 +205,16 @@ class DayWiseMeal extends React.Component{
                 sortable: true,
             },
             {
+                name: 'Delivery Charge',
+                selector: 'delivery_charge',
+                sortable: true,
+            },
+            {
+                name: 'Delivery Partner',
+                selector: row => row.delivery_partner?.name || 'Awaiting assignment',
+                sortable: true,
+            },
+            {
                 name: 'Home Delivery',
                 selector: 'is_parcel',
                 sortable: true,
@@ -223,16 +225,19 @@ class DayWiseMeal extends React.Component{
                 sortable: true,
             }, 
             {
-                name: 'View Details',
+                name: 'Action',
                 selector: 'id',
                 sortable: false,
-                cell: row => <button onClick={this.viewIconOnClick.bind(this,row.id)}  className="btn btn-sm text-success"><i className="fa fa-book"/></button>
-            },
-            {
-                name: 'Print Details',
-                selector: 'id',
-                sortable: false,
-                cell: row => <button onClick={this.printIconOnClick.bind(this,row.id)}  className="btn btn-sm text-danger"><i className="fa fa-book"/></button>
+                cell: row => (
+                    <div className="d-flex align-items-center gap-1">
+                        <button type="button" onClick={this.viewIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="View meal details">
+                            <i className="fa fa-book"/>
+                        </button>
+                        <button type="button" onClick={this.printIconOnClick.bind(this,row.id)} className="btn btn-sm text-danger" aria-label="Print meal details">
+                            <i className="fa fa-print"/>
+                        </button>
+                    </div>
+                )
             },
         ];
 

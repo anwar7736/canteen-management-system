@@ -8,6 +8,8 @@ import cogoToast from '../../utils/cogoToast';
 import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+import Select2Field from '../../components/Select2Field';
+import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 function getNextMealDate() {
     const date = new Date();
@@ -21,6 +23,13 @@ function getNextMealDate() {
 class OrderDailyMeal extends React.Component{
         state={
             dataTable : [],
+            members: [],
+            memberLoadError: '',
+            deliveryPartners: [],
+            defaultDeliveryCharge: 10,
+            deliveryLoadError: '',
+            delivery_partner_id: '',
+            delivery_charge: '10',
             lunch : '0',
             dinner : '0',
             notes : '',
@@ -29,6 +38,8 @@ class OrderDailyMeal extends React.Component{
             editID:"",
             user_id : "",
             token_no : "",
+            ...getCurrentMonthDateRange(),
+            filterError: '',
             meal_given_date: getNextMealDate(),
             modalTitle : 'Order Today Meal',
             btnText : 'Save Order',
@@ -48,23 +59,84 @@ class OrderDailyMeal extends React.Component{
             this.setState({redirectStatus: true});
         }
 
-         this.loadOrdersForDate(this.state.meal_given_date);
+        this.loadMembers();
+        this.loadDeliveryManagement();
+         this.loadOrdersByDateRange();
      }
 
-    loadOrdersForDate=(date)=>{
-         Axios.get(API.GetTodayAllOrderInfo, {params: {date}})
+    loadMembers=()=>{
+        Axios.get(API.AllMembers)
+            .then(response=>{
+                if (!Array.isArray(response.data)) {
+                    this.setState({members: [], memberLoadError: 'Unable to load canteen members.'});
+                    return;
+                }
+                const members = response.data.filter(member => member.role === 'user');
+                this.setState({
+                    members,
+                    memberLoadError: members.length ? '' : 'No members are available in this canteen.',
+                });
+            })
+            .catch(error=>{
+                this.setState({
+                    members: [],
+                    memberLoadError: getFormError(error, 'Unable to load canteen members.'),
+                });
+            });
+    }
+
+    loadDeliveryManagement=()=>{
+        Axios.get(API.GetDeliveryManagement)
+            .then(({data})=>{
+                const deliveryPartners = Array.isArray(data.partners) ? data.partners : [];
+                this.setState({
+                    deliveryPartners,
+                    defaultDeliveryCharge: Number(data.default_charge ?? 10),
+                    delivery_charge: this.state.editID
+                        ? this.state.delivery_charge
+                        : String(data.default_charge ?? 10),
+                    deliveryLoadError: '',
+                });
+            })
+            .catch(error=>{
+                this.setState({
+                    deliveryPartners: [],
+                    deliveryLoadError: getFormError(error, 'Unable to load delivery settings.'),
+                });
+            });
+    }
+
+    loadOrdersByDateRange=()=>{
+         const {from_date, to_date} = this.state;
+         if (!from_date || !to_date) {
+             this.setState({filterError: 'Choose both dates to filter meal orders.'});
+             return;
+         }
+         if (from_date > to_date) {
+             this.setState({filterError: 'The start date must be on or before the end date.'});
+             return;
+         }
+
+         this.setState({filterError: ''});
+         Axios.get(API.GetTodayAllOrderInfo, {params: {from_date, to_date}})
          .then(response=>{
-            if(response.status==200)
-            {
-                 this.setState({dataTable : response.data});
-            }
-             else{
-                
+            if (this.state.from_date === from_date && this.state.to_date === to_date) {
+                this.setState({dataTable: response.data});
             }
          })
          .catch(error=>{
-             this.setState({isDisabled : false});
+             if (this.state.from_date === from_date && this.state.to_date === to_date) {
+                 this.setState({filterError: getFormError(error, 'Unable to load meal orders.')});
+             }
          });
+    }
+
+    handleOrderDateFilterChange=(field, value)=>{
+        this.setState({[field]: value}, this.loadOrdersByDateRange);
+    }
+
+    resetOrderDateFilter=()=>{
+        this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.loadOrdersByDateRange);
     }
 
     onMealDateChange=(event)=>{
@@ -73,8 +145,6 @@ class OrderDailyMeal extends React.Component{
             meal_given_date,
             errors: {...this.state.errors, meal_given_date: ''},
             formError: '',
-        }, () => {
-            if (meal_given_date) this.loadOrdersForDate(meal_given_date);
         });
     }
 
@@ -84,8 +154,13 @@ class OrderDailyMeal extends React.Component{
         const errors = {};
         const lunchQuantity = Number(lunch);
         const dinnerQuantity = Number(dinner);
-        if (!token_no.trim()) errors.token_no = 'Enter a token number.';
+        if (!token_no.trim()) errors.token_no = 'Select a member.';
         if (!meal_given_date) errors.meal_given_date = 'Choose a meal date.';
+        if (yes && this.state.deliveryLoadError) errors.delivery_partner_id = 'Delivery settings could not be loaded.';
+        if (yes && !this.state.delivery_partner_id) errors.delivery_partner_id = 'Select a delivery partner.';
+        if (yes && (!Number.isInteger(Number(this.state.delivery_charge)) || Number(this.state.delivery_charge) < 0)) {
+            errors.delivery_charge = 'Enter a whole delivery charge of 0 or more.';
+        }
         if (lunchQuantity === 0 && dinnerQuantity === 0) errors.meal = 'Choose at least one meal quantity.';
         if (!Number.isInteger(lunchQuantity) || lunchQuantity < 0 || lunchQuantity > 5) errors.lunch = 'Enter a whole number from 0 to 5.';
         if (!Number.isInteger(dinnerQuantity) || dinnerQuantity < 0 || dinnerQuantity > 5) errors.dinner = 'Enter a whole number from 0 to 5.';
@@ -99,6 +174,8 @@ class OrderDailyMeal extends React.Component{
             myOrder.append('lunch', Number(lunch));
             myOrder.append('dinner', Number(dinner));
             myOrder.append('parcel', Number(yes));
+            myOrder.append('delivery_partner_id', yes ? this.state.delivery_partner_id : '');
+            myOrder.append('delivery_charge', yes ? this.state.delivery_charge : '0');
             myOrder.append('notes', notes);
             myOrder.append('meal_given_date', meal_given_date);
            Axios.post(API.OrderDailyMeal, myOrder)
@@ -108,7 +185,7 @@ class OrderDailyMeal extends React.Component{
                          this.resetForm();
                          this.handleClose();
                          cogoToast.success('Today order placed successfully');
-                         this.componentDidMount();
+                         this.loadOrdersByDateRange();
 
                     }
                     else{
@@ -132,6 +209,8 @@ class OrderDailyMeal extends React.Component{
             editOrder.append("lunch", Number(lunch));
             editOrder.append("dinner", Number(dinner));
             editOrder.append('parcel', Number(yes));
+            editOrder.append('delivery_partner_id', yes ? this.state.delivery_partner_id : '');
+            editOrder.append('delivery_charge', yes ? this.state.delivery_charge : '0');
             editOrder.append('notes', notes);
             editOrder.append('meal_given_date', meal_given_date);
              Axios.post(API.ChangeOrderedMeal, editOrder)
@@ -141,7 +220,7 @@ class OrderDailyMeal extends React.Component{
                           this.resetForm();
                          this.handleClose();
                          cogoToast.success('Today order updated successfully');
-                         this.componentDidMount();
+                         this.loadOrdersByDateRange();
 
                     }
                     else{
@@ -164,7 +243,23 @@ class OrderDailyMeal extends React.Component{
      }
     }
     resetForm=()=>{
-        this.setState({token_no: '', lunch : '0', dinner : '0', yes : false, no : true, notes : '', btnText : 'Save Order', modalTitle : 'Order Today Meal', editID : '', deleteID : '', errors: {}, formError: '', saving: false});
+        this.setState({
+            token_no: '',
+            lunch: '0',
+            dinner: '0',
+            yes: false,
+            no: true,
+            notes: '',
+            delivery_partner_id: '',
+            delivery_charge: String(this.state.defaultDeliveryCharge),
+            btnText: 'Save Order',
+            modalTitle: 'Order Today Meal',
+            editID: '',
+            deleteID: '',
+            errors: {},
+            formError: '',
+            saving: false,
+        });
     }
 
     handleClose=()=>{
@@ -188,7 +283,7 @@ class OrderDailyMeal extends React.Component{
                          setTimeout(()=>{
                              this.setState({undoBtn : 'd-none'});
                               localStorage.removeItem('deleted_order_id');
-                             this.componentDidMount();
+                             this.loadOrdersByDateRange();
                          },4000);
                     }
                     else{
@@ -208,7 +303,7 @@ class OrderDailyMeal extends React.Component{
                  .then(response=>{
                          //this.setState({undoBtn : 'd-none', isDisabled : true});
                          // localStorage.removeItem('deleted_order_id');
-                         this.componentDidMount();
+                         this.loadOrdersByDateRange();
                         cogoToast.success('Your today order restored successfully');
                  })
                  .catch(error=>{
@@ -232,7 +327,9 @@ class OrderDailyMeal extends React.Component{
                             lunch: response.data[0].lunch,
                             dinner: response.data[0].dinner,
                             notes: response.data[0].notes,
-                            token_no : response.data[0].token_no,
+                            token_no : String(response.data[0].token_no || ''),
+                            delivery_partner_id: String(response.data[0].delivery_partner_id || ''),
+                            delivery_charge: String(response.data[0].delivery_charge ?? this.state.defaultDeliveryCharge),
                             meal_given_date: response.data[0].meal_given_date,
                         })
                  })
@@ -254,16 +351,22 @@ class OrderDailyMeal extends React.Component{
     parcelStatus=(status)=>{
         if(status === 'Yes')
         {
-            this.setState({yes : true, no : false});
+            this.setState({
+                yes: true,
+                no: false,
+                delivery_charge: this.state.yes
+                    ? this.state.delivery_charge
+                    : String(this.state.defaultDeliveryCharge),
+            });
         }
         else
         {
-            this.setState({yes : false, no : true});
+            this.setState({yes: false, no: true, delivery_partner_id: '', delivery_charge: '0'});
         }
     }
 
  render(){
-    const {lunch, dinner, notes, btnText, dataTable, yes, no, show, name, token_no, isDisabled, undoBtn, meal_given_date, editID} = this.state;
+    const {lunch, dinner, notes, btnText, dataTable, members, memberLoadError, deliveryPartners, deliveryLoadError, defaultDeliveryCharge, delivery_partner_id, delivery_charge, yes, no, show, token_no, isDisabled, undoBtn, meal_given_date, editID, from_date, to_date, filterError} = this.state;
 
  	const columns = [
             {
@@ -303,26 +406,38 @@ class OrderDailyMeal extends React.Component{
                 sortable: true,
             }, 
             {
+                name: 'Delivery Partner',
+                selector: row => row.delivery_partner?.name || 'Unassigned',
+                sortable: true,
+            },
+            {
+                name: 'Delivery Charge',
+                selector: 'delivery_charge',
+                sortable: true,
+            },
+            {
                 name: 'Status',
                 selector: 'status',
                 sortable: true,
             }, 
             {
-                name: 'Delete',
+                name: 'Action',
                 selector: 'id',
                 sortable: false,
-                cell: row => <button onClick={async()=>{
-                    if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
-                        this.deleteIconOnClick(row.id);
-                    }
-                   }}
-                  className="btn btn-sm text-danger"><i className="fa fa-trash-alt"/></button>
-            },
-            {
-                name: 'Edit',
-                selector: 'id',
-                sortable: false,
-                cell: row => <button onClick={this.editIconOnClick.bind(this,row.id)}  className="btn btn-sm text-success"><i className="fa fa-edit"/></button>
+                cell: row => (
+                   <div className="d-flex align-items-center gap-1">
+                       <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit meal order">
+                           <i className="fa fa-edit"/>
+                       </button>
+                       <button type="button" onClick={async()=>{
+                           if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
+                               this.deleteIconOnClick(row.id);
+                           }
+                       }} className="btn btn-sm text-danger" aria-label="Delete meal order">
+                           <i className="fa fa-trash-alt"/>
+                       </button>
+                   </div>
+                )
             },
         ];
  	return(
@@ -333,6 +448,12 @@ class OrderDailyMeal extends React.Component{
                                            <p className= {undoBtn + " text-center text-success"} > <strong>Your today order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
                                             <center><button onClick={this.handleOpen} className="btn btn-info">Order Today Meal</button></center>
                                             <hr className="bg-secondary"/>
+                                            <div className="report-date-filters">
+                                                <label>From <input value={from_date} onChange={(event)=>this.handleOrderDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
+                                                <label>To <input value={to_date} onChange={(event)=>this.handleOrderDateFilterChange('to_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
+                                                <button type="button" onClick={this.resetOrderDateFilter} className="btn btn-sm btn-outline-secondary">Reset dates</button>
+                                                {filterError && <p className="field-error w-100" role="alert">{filterError}</p>}
+                                            </div>
                                                 <ResponsiveDataTable
                                                     noHeader={true}
                                                     paginationPerPage={5}
@@ -342,16 +463,34 @@ class OrderDailyMeal extends React.Component{
                                                 />
 
                 </div>
-                <Modal centered scrollable={true} animation={false} className="animated zoomIn" show={show} onHide={this.handleClose}>
+                <Modal id="admin-meal-order-modal" centered scrollable={true} animation={false} className="animated zoomIn" show={show} onHide={this.handleClose}>
                     <Modal.Header>
                         <strong><p className="text-danger">{this.state.modalTitle}</p></strong>
                     </Modal.Header>
                     <Modal.Body className="meal-order-modal">
-                        <label className="form-label"><b>Your Name</b></label>
-                        <input value={name} disabled className="form-control form-control-sm" type="text"/> 
-                        <label className="form-label"><b>Your Token No</b></label>
-                        <input value={token_no} aria-invalid={Boolean(this.state.errors.token_no)} onChange={(e)=> {this.setState({token_no:e.target.value, errors: {...this.state.errors, token_no: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.token_no ? 'is-invalid' : ''}`} type="text"/>
+                        <label className="form-label" htmlFor="admin-order-member"><b>Member</b></label>
+                        <Select2Field
+                            key={`member-options-${members.length}`}
+                            id="admin-order-member"
+                            value={String(token_no || '')}
+                            onChange={(value)=> this.setState({
+                                token_no: value,
+                                errors: {...this.state.errors, token_no: ''},
+                                formError: '',
+                            })}
+                            disabled={Boolean(editID) || members.length === 0}
+                            dropdownParent="#admin-meal-order-modal .modal-content"
+                            ariaLabel="Search member by name, token, mobile, or email"
+                        >
+                            <option value="" disabled>Search by name, token, mobile, or email</option>
+                            {members.map(member => (
+                                <option key={member.id} value={String(member.token_no)}>
+                                    {[member.name, `Token ${member.token_no}`, member.phone, member.email].filter(Boolean).join(' · ')}
+                                </option>
+                            ))}
+                        </Select2Field>
                         {this.state.errors.token_no && <p className="field-error" role="alert">{this.state.errors.token_no}</p>}
+                        {memberLoadError && <p className="field-error" role="alert">{memberLoadError}</p>}
                         <label className="form-label"><b>Meal Order Date</b></label>
                         <input value={meal_given_date} onChange={this.onMealDateChange} disabled={Boolean(editID)} className={`form-control form-control-sm ${this.state.errors.meal_given_date ? 'is-invalid' : ''}`} type="date" required/>
                         {this.state.errors.meal_given_date && <p className="field-error" role="alert">{this.state.errors.meal_given_date}</p>}
@@ -373,6 +512,56 @@ class OrderDailyMeal extends React.Component{
                         <label className="form-label"><b>Do you want to take home delivery?</b></label><br/>
                         <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('Yes')} checked={yes}/> Yes</label><br/>
                         <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('No')} checked={no}/> No</label><br/>
+                        {yes && (
+                            <Fragment>
+                                <label className="form-label mt-2" htmlFor="admin-order-delivery-partner"><b>Delivery partner</b></label>
+                                <Select2Field
+                                    key={`delivery-partners-${deliveryPartners.length}`}
+                                    id="admin-order-delivery-partner"
+                                    value={delivery_partner_id}
+                                    onChange={(value)=>this.setState({
+                                        delivery_partner_id: value,
+                                        errors: {...this.state.errors, delivery_partner_id: ''},
+                                        formError: '',
+                                    })}
+                                    dropdownParent="#admin-meal-order-modal .modal-content"
+                                    ariaLabel="Select a delivery partner"
+                                >
+                                    <option value="" disabled>Select a partner</option>
+                                    {deliveryPartners.map(partner => (
+                                        <option
+                                            key={partner.id}
+                                            value={String(partner.id)}
+                                            disabled={partner.status !== 'active'}
+                                        >
+                                            {[partner.name, partner.phone, partner.status !== 'active' ? 'Inactive' : ''].filter(Boolean).join(' · ')}
+                                        </option>
+                                    ))}
+                                </Select2Field>
+                                {!deliveryPartners.some(partner => partner.status === 'active') && (
+                                    <p className="field-error" role="alert">Add an active partner before placing a home-delivery order.</p>
+                                )}
+                                {this.state.errors.delivery_partner_id && <p className="field-error" role="alert">{this.state.errors.delivery_partner_id}</p>}
+                                {deliveryLoadError && <p className="field-error" role="alert">{deliveryLoadError}</p>}
+                                <label className="form-label mt-2" htmlFor="admin-order-delivery-charge"><b>Delivery charge (TK)</b></label>
+                                <input
+                                    id="admin-order-delivery-charge"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={delivery_charge}
+                                    aria-invalid={Boolean(this.state.errors.delivery_charge)}
+                                    className={`form-control ${this.state.errors.delivery_charge ? 'is-invalid' : ''}`}
+                                    onChange={(event)=>this.setState({
+                                        delivery_charge: event.target.value,
+                                        errors: {...this.state.errors, delivery_charge: ''},
+                                        formError: '',
+                                    })}
+                                />
+                                {this.state.errors.delivery_charge && <p className="field-error" role="alert">{this.state.errors.delivery_charge}</p>}
+                                <small className="text-muted">Canteen default: {defaultDeliveryCharge} TK. This order can use a different charge.</small>
+                            </Fragment>
+                        )}
                         <label className="form-label mt-2"><b>Add Notes (If Any)</b></label><br/>
                         <textarea onChange={(e)=> {this.setState({notes:e.target.value, errors: {...this.state.errors, notes: ''}, formError: ''})}} className={`form-control ${this.state.errors.notes ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.notes)} value={notes} placeholder="Enter your notes.."/>
                         {this.state.errors.notes && <p className="field-error" role="alert">{this.state.errors.notes}</p>}

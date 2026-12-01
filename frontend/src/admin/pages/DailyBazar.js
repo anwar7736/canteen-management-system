@@ -8,6 +8,7 @@ import {Navigate} from 'react-router-dom';
 import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 
 class DailyBazar extends React.Component{
@@ -15,8 +16,7 @@ class DailyBazar extends React.Component{
             dataTable : [],
             allDataTable: [],
             token_no   : '',
-            from_date : '',
-            to_date   : '',
+            ...getCurrentMonthDateRange(),
             show : false,
             editID : '',
             name : '',
@@ -36,19 +36,11 @@ class DailyBazar extends React.Component{
             {
                 this.setState({redirectStatus: true});
             }
-             Axios.get(API.GetAllBazarCost)
-             .then(response=>{
-                 this.setState({dataTable : response.data, allDataTable: response.data});
-
-             })
-             .catch(error=>{
-               
-             })
+             this.filterByDate();
      }
 
        resetForm=()=>{
-            this.setState({from_date : '', to_date : '', filterError: ''});
-            this.componentDidMount();
+            this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.filterByDate);
         }
 
         clearForm=()=>{
@@ -59,7 +51,7 @@ class DailyBazar extends React.Component{
       filterByDate=()=>{
        const {from_date, to_date} = this.state;
        if (!from_date || !to_date) {
-           this.setState({dataTable: this.state.allDataTable});
+           this.setState({filterError: 'Choose both dates to filter market costs.'});
            return;
        }
        if (from_date > to_date) {
@@ -234,21 +226,23 @@ class DailyBazar extends React.Component{
                 sortable: true,
             },
             {
-                name: 'Delete',
+                name: 'Action',
                 selector: 'id',
                 sortable: false,
-                cell: row => <button onClick={async()=>{
-                    if(await confirmAction({title: 'Delete this market cost?', text: 'This action cannot be undone.', confirmButtonText: 'Delete cost'})) {
-                        this.deleteIconOnClick(row.id);
-                    }
-                   }}
-                  className="btn btn-sm text-danger"><i className="fa fa-trash-alt"/></button>
-            },
-            {
-                name: 'Edit',
-                selector: 'id',
-                sortable: false,
-                cell: row => <button onClick={this.editIconOnClick.bind(this,row.id)}  className="btn btn-sm text-success"><i className="fa fa-edit"/></button>
+                cell: row => (
+                    <div className="d-flex align-items-center gap-1">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit market cost">
+                            <i className="fa fa-edit"/>
+                        </button>
+                        <button type="button" onClick={async()=>{
+                            if(await confirmAction({title: 'Delete this market cost?', text: 'This action cannot be undone.', confirmButtonText: 'Delete cost'})) {
+                                this.deleteIconOnClick(row.id);
+                            }
+                        }} className="btn btn-sm text-danger" aria-label="Delete market cost">
+                            <i className="fa fa-trash-alt"/>
+                        </button>
+                    </div>
+                )
             },
         ];
 

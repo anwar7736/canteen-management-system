@@ -24,6 +24,7 @@
                 <p>Total Dinner Cost : <strong>{{$total_dinner_cost}}TK</strong></p>
                 <p>Total Meal : <strong>{{$total_meal}}</strong></p>
                 <p>Total Meal Cost : <strong>{{$total_meal_cost}}TK</strong></p>
+                <p>Total Delivery Charge : <strong>{{$total_delivery_charge}}TK</strong></p>
                 <p>Total Payment : <strong>{{$total_payment}}TK</strong></p>
                 <p>Total Due : <strong>{{$total_due}}TK</strong></p>
                <strong style="color:red">N.B : If there any due please clear your due as soon as possible!</strong>

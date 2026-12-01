@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminProfileController;
 use App\Http\Controllers\DailyBazarCostController;
 use App\Http\Controllers\DailyMealItemController;
+use App\Http\Controllers\DeliveryManagementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayWiseMealController;
 use App\Http\Controllers\LoginController;
@@ -80,6 +81,7 @@ Route::get('/GetMealRate', [MealRateController::class, 'GetMealRate']);
 
 Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:user', 'owned.api'])->group(function () {
     Route::get('/user', fn (Request $request) => $request->user());
+    Route::get('/delivery/config', [DeliveryManagementController::class, 'config']);
 
     Route::post('/member/payment/checkout', [SslCommerzPaymentController::class, 'checkoutMember'])
         ->middleware('throttle:10,1');
@@ -143,6 +145,11 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
 });
 
 Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:admin'])->group(function () {
+    Route::get('/delivery/management', [DeliveryManagementController::class, 'management']);
+    Route::put('/delivery/settings', [DeliveryManagementController::class, 'updateSettings']);
+    Route::post('/delivery/partners', [DeliveryManagementController::class, 'storePartner']);
+    Route::put('/delivery/partners/{partner}', [DeliveryManagementController::class, 'updatePartner']);
+
     Route::get('/GetProfileInfo', [AdminProfileController::class, 'GetProfileInfo']);
     Route::get('/AdminDashboardSummary', [DashboardController::class, 'AdminDashboardSummary']);
 

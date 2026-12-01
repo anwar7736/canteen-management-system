@@ -118,10 +118,20 @@ class PlatformAdminController extends Controller
             ->paginate(25);
     }
 
-    public function impersonations(Tenant $tenant)
+    public function impersonations(Request $request, Tenant $tenant)
     {
+        $today = now('Asia/Dhaka');
+        $validated = $request->validate([
+            'from_date' => ['sometimes', 'required_with:to_date', 'date_format:Y-m-d'],
+            'to_date' => ['sometimes', 'required_with:from_date', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ]);
+        $fromDate = $validated['from_date'] ?? $today->copy()->startOfMonth()->toDateString();
+        $toDate = $validated['to_date'] ?? $today->toDateString();
+
         return PlatformImpersonation::query()
             ->where('tenant_id', $tenant->getKey())
+            ->whereDate('started_at', '>=', $fromDate)
+            ->whereDate('started_at', '<=', $toDate)
             ->orderByDesc('started_at')
             ->paginate(10);
     }
@@ -283,9 +293,28 @@ class PlatformAdminController extends Controller
         return SubscriptionPlan::query()->orderBy('price')->get();
     }
 
-    public function payments()
+    public function payments(Request $request)
     {
+        $today = now('Asia/Dhaka');
+        $validated = $request->validate([
+            'from_date' => ['sometimes', 'required_with:to_date', 'date_format:Y-m-d'],
+            'to_date' => ['sometimes', 'required_with:from_date', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+        ]);
+        $fromDate = $validated['from_date'] ?? $today->copy()->startOfMonth()->toDateString();
+        $toDate = $validated['to_date'] ?? $today->toDateString();
+
         return SubscriptionPayment::query()
+            ->where(function ($query) use ($fromDate, $toDate) {
+                $query->where(function ($query) use ($fromDate, $toDate) {
+                    $query->whereDate('paid_at', '>=', $fromDate)
+                        ->whereDate('paid_at', '<=', $toDate);
+                })
+                    ->orWhere(function ($query) use ($fromDate, $toDate) {
+                        $query->whereNull('paid_at')
+                            ->whereDate('created_at', '>=', $fromDate)
+                            ->whereDate('created_at', '<=', $toDate);
+                    });
+            })
             ->with(['tenant:id,name,slug', 'plan:id,name,slug'])
             ->orderByDesc('id')
             ->paginate(25);

@@ -61,6 +61,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
             <Link
               key={href}
               href={href}
+              scroll={href.includes('#') ? undefined : false}
               className={`sidebar-link ${isActive(href) ? 'active' : ''}`}
               aria-current={isActive(href) ? 'page' : undefined}
               onClick={() => setSidebarOpen(false)}

@@ -12,6 +12,7 @@ class MonthlyStatement extends Model
     public $timestamps = false;
 
     protected $casts = [
+        'total_delivery_charge' => 'float',
         'total_payment' => 'float',
         'give' => 'float',
         'take' => 'float',

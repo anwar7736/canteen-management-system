@@ -57,6 +57,10 @@ class api {
 	static GetProfileInfo   = this.baseURL + "GetProfileInfo";
 	static UpdateAdminProfile   = this.baseURL + "UpdateAdminProfile";
 	static ChangeMealStatus   = this.baseURL + "ChangeMealStatus";
+	static GetDeliveryManagement = this.baseURL + "delivery/management";
+	static SaveDeliverySettings = this.baseURL + "delivery/settings";
+	static AddDeliveryPartner = this.baseURL + "delivery/partners";
+	static UpdateDeliveryPartner = this.baseURL + "delivery/partners/";
 	static GetSubscriptionPlans = this.baseURL + "tenant/plans";
 	static GetTenantSubscription = this.baseURL + "tenant/subscription";
 	static CheckoutSubscription = this.baseURL + "tenant/subscription/checkout";

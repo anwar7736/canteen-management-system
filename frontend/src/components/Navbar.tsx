@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Link, NavLink, useNavigate} from 'react-router-dom';
+import {Link, NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faChartLine, faHouse,
@@ -8,6 +8,7 @@ import {
 import Axios from 'axios';
 import API from '../api/API';
 import {signOut} from 'next-auth/react';
+import {rememberSidebarScroll, restoreSidebarScroll} from '../utils/sidebarScroll';
 
 const primaryLinks = [
     {to: '/', label: 'Dashboard', icon: faHouse, end: true},
@@ -21,11 +22,18 @@ const primaryLinks = [
 
 function NavigationBar() {
     const navigate = useNavigate();
+    const {pathname} = useLocation();
     const [sideNav, setSideNav] = useState(false);
     const [countLatest, setCountLatest] = useState('');
     const [shopLogo, setShopLogo] = useState('');
     const [login, setLogin] = useState(false);
     const [displayName, setDisplayName] = useState('');
+    const isAuthPage = /\/(?:login|email_verification|otp_verification|forget_password|reset_password)\/?$/.test(pathname);
+    const showNavigation = login && !isAuthPage;
+
+    useEffect(() => {
+        restoreSidebarScroll();
+    }, [pathname]);
 
     useEffect(() => {
         const userId = localStorage.getItem('id');
@@ -76,92 +84,108 @@ function NavigationBar() {
     };
 
     return (
-        <div className={`user-shell${login ? ' is-authenticated' : ''}`}>
+        <div className={`user-shell${showNavigation ? ' is-authenticated' : ''}`}>
             <aside className={`user-sidebar ${sideNav ? 'is-open' : ''}`} aria-label="User navigation">
-                <div className="brand-lockup">
-                    <div className="brand-mark">
-                        {shopLogo ? <img src={shopLogo} alt="" className="h-8 w-8 rounded-xl object-cover"/> : 'C'}
+                    <div className="brand-lockup">
+                        <div className="brand-mark">
+                            {shopLogo ? <img src={shopLogo} alt="" className="h-8 w-8 rounded-xl object-cover"/> : 'C'}
+                        </div>
+                        <div className="min-w-0">
+                            <div className="brand-title">{localStorage.getItem('shop_name') || 'CanteenOS'}</div>
+                            <div className="brand-subtitle">Your canteen, in one place</div>
+                        </div>
                     </div>
-                    <div className="min-w-0">
-                        <div className="brand-title">{localStorage.getItem('shop_name') || 'CanteenOS'}</div>
-                        <div className="brand-subtitle">Your canteen, in one place</div>
-                    </div>
-                </div>
-                <div className="sidebar-section-label">Menu</div>
-                <nav className="sidebar-nav">
-                    {primaryLinks.map(({to, label, icon, end}) => (
+                    <div className="sidebar-section-label">Menu</div>
+                    <nav className="sidebar-nav">
+                        {primaryLinks.map(({to, label, icon, end}) => (
+                            <NavLink
+                                key={to}
+                                to={to}
+                                end={end}
+                                className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
+                                onClick={(event) => {
+                                    rememberSidebarScroll(event.currentTarget.pathname);
+                                    setSideNav(false);
+                                    if (label === 'Messages') openNotifications();
+                                }}
+                            >
+                                <FontAwesomeIcon icon={icon}/>
+                                <span>{label}</span>
+                                {label === 'Messages' && Number(countLatest) > 0 && (
+                                    <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">
+                                        {countLatest}
+                                    </span>
+                                )}
+                            </NavLink>
+                        ))}
                         <NavLink
-                            key={to}
-                            to={to}
-                            end={end}
+                            to="/payment_summary"
                             className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                            onClick={() => {
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
                                 setSideNav(false);
-                                if (label === 'Messages') openNotifications();
                             }}
                         >
-                            <FontAwesomeIcon icon={icon}/>
-                            <span>{label}</span>
-                            {label === 'Messages' && Number(countLatest) > 0 && (
-                                <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">
-                                    {countLatest}
-                                </span>
-                            )}
+                            <FontAwesomeIcon icon={faMoneyBillWave}/><span>Payment statement</span>
                         </NavLink>
-                    ))}
-                    <NavLink
-                        to="/payment_summary"
-                        className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                        onClick={() => setSideNav(false)}
-                    >
-                        <FontAwesomeIcon icon={faMoneyBillWave}/><span>Payment statement</span>
-                    </NavLink>
-                    <NavLink
-                        to="/monthly_statement"
-                        className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                        onClick={() => setSideNav(false)}
-                    >
-                        <FontAwesomeIcon icon={faChartLine}/><span>Monthly statement</span>
-                    </NavLink>
-                    <NavLink
-                        to="/user_token"
-                        className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                        onClick={() => setSideNav(false)}
-                    >
-                        <FontAwesomeIcon icon={faListCheck}/><span>My token</span>
-                    </NavLink>
-                    <NavLink
-                        to="/change_password"
-                        className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                        onClick={() => setSideNav(false)}
-                    >
-                        <FontAwesomeIcon icon={faKey}/><span>Change password</span>
-                    </NavLink>
-                    <NavLink
-                        to="/security"
-                        className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
-                        onClick={() => setSideNav(false)}
-                    >
-                        <FontAwesomeIcon icon={faShieldHalved}/><span>Two-factor security</span>
-                    </NavLink>
-                </nav>
-                <div className="sidebar-footer">
-                    <div className="truncate font-semibold text-slate-200">{displayName}</div>
-                    <div className="mt-1">{login ? 'Canteen member' : 'Guest access'}</div>
-                    {!login && (
-                        <Link className="sidebar-link mt-3" to="/login">
-                            <FontAwesomeIcon icon={faPowerOff}/><span>Sign in</span>
-                        </Link>
-                    )}
-                </div>
+                        <NavLink
+                            to="/monthly_statement"
+                            className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
+                                setSideNav(false);
+                            }}
+                        >
+                            <FontAwesomeIcon icon={faChartLine}/><span>Monthly statement</span>
+                        </NavLink>
+                        <NavLink
+                            to="/user_token"
+                            className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
+                                setSideNav(false);
+                            }}
+                        >
+                            <FontAwesomeIcon icon={faListCheck}/><span>My token</span>
+                        </NavLink>
+                        <NavLink
+                            to="/change_password"
+                            className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
+                                setSideNav(false);
+                            }}
+                        >
+                            <FontAwesomeIcon icon={faKey}/><span>Change password</span>
+                        </NavLink>
+                        <NavLink
+                            to="/security"
+                            className={({isActive}) => `sidebar-link ${isActive ? 'active' : ''}`}
+                            onClick={(event) => {
+                                rememberSidebarScroll(event.currentTarget.pathname);
+                                setSideNav(false);
+                            }}
+                        >
+                            <FontAwesomeIcon icon={faShieldHalved}/><span>Two-factor security</span>
+                        </NavLink>
+                    </nav>
+                    <div className="sidebar-footer">
+                        <div className="truncate font-semibold text-slate-200">{displayName}</div>
+                        <div className="mt-1">{login ? 'Canteen member' : 'Guest access'}</div>
+                        {!login && (
+                            <Link className="sidebar-link mt-3" to="/login">
+                                <FontAwesomeIcon icon={faPowerOff}/><span>Sign in</span>
+                            </Link>
+                        )}
+                    </div>
             </aside>
             <button
-                type="button"
-                className={`user-sidebar-backdrop ${sideNav ? 'is-open' : ''}`}
-                onClick={() => setSideNav(false)}
-                aria-label="Close navigation"
+                    type="button"
+                    className={`user-sidebar-backdrop ${sideNav ? 'is-open' : ''}`}
+                    onClick={() => setSideNav(false)}
+                    aria-label="Close navigation"
             />
-            {login && (
+            {showNavigation && (
                 <header className="user-topbar">
                     <div className="flex min-w-0 items-center gap-3">
                         <button

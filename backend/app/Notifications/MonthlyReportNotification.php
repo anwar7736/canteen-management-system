@@ -20,6 +20,7 @@ class MonthlyReportNotification extends Notification implements ShouldQueue
     public $total_dinner_cost = '';
     public $total_meal = '';
     public $total_meal_cost = '';
+    public $total_delivery_charge = '';
     public $total_payment = '';
     public $total_due = '';
 
@@ -29,6 +30,7 @@ class MonthlyReportNotification extends Notification implements ShouldQueue
                                 $total_lunch, $total_lunch_cost, 
                                 $total_dinner, $total_dinner_cost,
                                 $total_meal, $total_meal_cost, 
+                                $total_delivery_charge,
                                 $total_payment, $total_due
                                 )
     {
@@ -41,6 +43,7 @@ class MonthlyReportNotification extends Notification implements ShouldQueue
             $this->total_dinner_cost = $total_dinner_cost;
             $this->total_meal = $total_meal;
             $this->total_meal_cost = $total_meal_cost;
+            $this->total_delivery_charge = $total_delivery_charge;
             $this->total_payment  = $total_payment;
             $this->total_due = $total_due;
 
@@ -63,6 +66,7 @@ class MonthlyReportNotification extends Notification implements ShouldQueue
         $total_dinner_cost = $this->total_dinner_cost;
         $total_meal = $this->total_meal;
         $total_meal_cost  = $this->total_meal_cost;
+        $total_delivery_charge = $this->total_delivery_charge;
         $total_payment  = $this->total_payment;
         $total_due = $this->total_due;
 
@@ -71,6 +75,7 @@ class MonthlyReportNotification extends Notification implements ShouldQueue
             'total_lunch', 'total_lunch_cost',
             'total_dinner', 'total_dinner_cost',
             'total_meal', 'total_meal_cost',
+            'total_delivery_charge',
             'total_payment', 'total_due'
         ));
     }

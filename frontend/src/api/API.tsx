@@ -43,6 +43,7 @@ class API {
 	static GetMonthlyStatementByKey  = this.baseURL + "GetMonthlyStatementByKey";
 	static GetAllMonthlyStatement  = this.baseURL + "GetAllMonthlyStatement/";
     static GetMealRate   = this.baseURL + "GetMealRate";
+    static GetDeliveryConfig = this.baseURL + "delivery/config";
 
 
 
