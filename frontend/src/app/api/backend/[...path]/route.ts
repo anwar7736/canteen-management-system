@@ -11,6 +11,7 @@ const publicGetRoutes = new Set([
   'GetDailyMealItem',
   'GetMealRate',
   'public/tenants',
+  'push/vapid-public-key',
 ]);
 const publicPostRoutes = new Set([
   'EmailVerification',

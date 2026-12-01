@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Tenancy\TenantContext;
+use App\Services\NotificationDeliveryService;
 
 class PaymentDetailsController extends Controller
 {
@@ -27,7 +28,9 @@ class PaymentDetailsController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999.99'],
         ]);
 
-        return DB::transaction(function () use ($validated) {
+        $actor = $request->user();
+
+        return DB::transaction(function () use ($validated, $actor) {
             $user = User::where('token_no', $validated['token_no'])->firstOrFail();
             $statement = $this->lockStatement(
                 $validated['token_no'],
@@ -55,6 +58,16 @@ class PaymentDetailsController extends Controller
 
             $this->refreshStatement($statement);
 
+            if (in_array($validated['status'], Payment::SETTLED_STATUSES, true)) {
+                app(NotificationDeliveryService::class)->send(
+                    $actor,
+                    [$user],
+                    'Payment received',
+                    "A payment of {$validated['amount']} was recorded for your account.",
+                    '/payment_summary'
+                );
+            }
+
             return 1;
         });
     }
@@ -70,9 +83,16 @@ class PaymentDetailsController extends Controller
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999.99'],
         ]);
 
-        return DB::transaction(function () use ($validated) {
+        $actor = $request->user();
+
+        return DB::transaction(function () use ($validated, $actor) {
             $payment = Payment::whereKey($validated['payment_id'])->lockForUpdate()->firstOrFail();
             $user = User::where('token_no', $validated['token_no'])->firstOrFail();
+            $wasSettled = in_array($payment->status, Payment::SETTLED_STATUSES, true);
+            $paymentChanged = (string) $payment->token_no !== (string) $validated['token_no']
+                || (float) $payment->amount !== (float) $validated['amount']
+                || $payment->year !== $validated['year']
+                || $payment->month !== $validated['month'];
             $periods = [
                 [$payment->token_no, $payment->year, $payment->month],
                 [$validated['token_no'], $validated['year'], $validated['month']],
@@ -94,6 +114,17 @@ class PaymentDetailsController extends Controller
 
             foreach ($statements as $statement) {
                 $this->refreshStatement($statement);
+            }
+
+            if (in_array($validated['status'], Payment::SETTLED_STATUSES, true)
+                && (!$wasSettled || $paymentChanged)) {
+                app(NotificationDeliveryService::class)->send(
+                    $actor,
+                    [$user],
+                    'Payment updated',
+                    "Your payment of {$validated['amount']} was updated in your account.",
+                    '/payment_summary'
+                );
             }
 
             return 1;

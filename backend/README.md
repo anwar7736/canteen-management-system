@@ -64,3 +64,11 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Browser notifications and scheduled mail
+
+Run database migrations, then generate VAPID credentials with `php artisan push:generate-vapid-keys`. Add the printed `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and a real `VAPID_SUBJECT` (a `mailto:` address or HTTPS URL) to the backend environment. Keep the private key secret. Browser notifications require HTTPS, except on localhost.
+
+On XAMPP for Windows, if OpenSSL cannot create the key, set `OPENSSL_CONF` in the same PowerShell session before running the command: `$env:OPENSSL_CONF='C:\xampp\apache\conf\openssl.cnf'`.
+
+The Laravel scheduler must run every minute in production. It sends monthly statement emails on the last day of the month at 22:00 Asia/Dhaka, reminds members whose settled payments are below BDT 1,500 on day 11 at 08:00, and deactivates members still below that threshold on day 16 at 08:00.

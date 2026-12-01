@@ -4,12 +4,13 @@ import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faCartShopping, faChartLine,
     faChevronRight, faCoins, faEnvelope, faGear, faHouse,
-    faKey, faPowerOff, faUserGroup, faCreditCard, faTruck,
+    faKey, faPowerOff, faUserGroup, faCreditCard, faTruck, faLifeRing,
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
 import API from './../api/api';
 import {signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../../utils/sidebarScroll';
+import BrowserPushToggle from '../../components/BrowserPushToggle';
 
 const navigation = [
     {to: '/admin', label: 'Overview', icon: faHouse, end: true},
@@ -17,6 +18,7 @@ const navigation = [
     {to: '/admin/customer', label: 'Customers', icon: faUserGroup},
     {to: '/admin/daily_meal_item', label: 'Meal menu', icon: faBookOpen},
     {to: '/admin/send_notification', label: 'Messages', icon: faEnvelope},
+    {to: '/admin/support', label: 'Platform support', icon: faLifeRing},
     {to: '/admin/make_payment', label: 'Payments', icon: faCartShopping},
     {to: '/admin/order_daily_meal', label: 'Meal orders', icon: faChevronRight},
     {to: '/admin/delivery_management', label: 'Delivery management', icon: faTruck},
@@ -195,8 +197,9 @@ class SideBar extends Component {
                         <div className="topbar-shop">{this.props.title || 'Admin workspace'}</div>
                         <div className="topbar-caption truncate">{shopName}</div>
                     </div>
-                    <div className="ml-auto hidden items-center gap-2 sm:flex">
-                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                    <div className="ml-auto flex items-center gap-2">
+                        <BrowserPushToggle panel="admin" />
+                        <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:inline-flex">
                             Admin
                         </span>
                     </div>

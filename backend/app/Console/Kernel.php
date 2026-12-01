@@ -24,20 +24,17 @@ class Kernel extends ConsoleKernel
         // $schedule->command('backup:clean')->timezone('Asia/Dhaka')->dailyAt('22:09');
         // $schedule->command('backup:run')->timezone('Asia/Dhaka')->dailyAt('22:09');
 
-        //Some payment reminder
-        // $schedule->command('some:payment')
-        //          ->timezone('Asia/Dhaka')
-        //          ->monthlyOn(11, '80:00');
+        $schedule->command('some:payment')
+                 ->timezone('Asia/Dhaka')
+                 ->monthlyOn(11, '08:00');
                  
-        // //User inactive
-        // $schedule->command('user:inactive')
-        //         ->timezone('Asia/Dhaka')
-        //         ->monthlyOn(16, '24:00');
+        $schedule->command('user:inactive')
+                ->timezone('Asia/Dhaka')
+                ->monthlyOn(16, '08:00');
 
-       //Monthly Statement
-        // $schedule->command('monthly:report')
-        //         ->timezone('Asia/Dhaka')
-        //         ->lastDayOfMonth('22:00');
+        $schedule->command('monthly:report')
+                ->timezone('Asia/Dhaka')
+                ->lastDayOfMonth('22:00');
 
     }
 

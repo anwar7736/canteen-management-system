@@ -10,6 +10,7 @@ use App\Notifications\AdminNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use App\Tenancy\TenantContext;
+use App\Services\BrowserPushNotificationService;
 
 class NotificationController extends Controller
 {
@@ -29,6 +30,11 @@ class NotificationController extends Controller
             $data = ['title' => $msg_title, 'body' => $msg_body];
             User::where('role', 'user')->orderBy('id')->chunkById(500, function ($users) use ($data) {
                 Notification::send($users, new AdminNotification($data));
+                app(BrowserPushNotificationService::class)->sendToUsers($users, [
+                    'title' => $data['title'],
+                    'body' => $data['body'],
+                    'url' => '/all_notification',
+                ]);
             });
 
             return 1;
@@ -44,6 +50,11 @@ class NotificationController extends Controller
             'title' => $msg_title,
             'body' => $msg_body,
         ]));
+        app(BrowserPushNotificationService::class)->sendToUsers($users, [
+            'title' => $msg_title,
+            'body' => $msg_body,
+            'url' => '/all_notification',
+        ]);
 
         return 1;
     }
@@ -100,6 +111,17 @@ class NotificationController extends Controller
                     $insertRecipients([$adminId]);
                 }
             }
+
+            DB::afterCommit(function () use ($notificationId, $author, $validated) {
+                app(BrowserPushNotificationService::class)->sendToNotificationRecipients(
+                    $notificationId,
+                    [
+                        'title' => $validated['msg_title'],
+                        'body' => $validated['msg_body'],
+                        'url' => $author->role === 'admin' ? '/all_notification' : '/admin/notification',
+                    ]
+                );
+            });
 
             return 1;
         });

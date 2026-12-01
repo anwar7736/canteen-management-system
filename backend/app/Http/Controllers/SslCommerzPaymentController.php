@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Library\SslCommerz\SslCommerzNotification;
 use App\Models\MonthlyStatement;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Support\PaymentUrls;
 use App\Tenancy\TenantContext;
+use App\Services\NotificationDeliveryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -270,6 +272,18 @@ class SslCommerzPaymentController extends Controller
                 'give' => max($balance, 0),
                 'take' => max(-$balance, 0),
             ]);
+
+            $member = User::where('token_no', $lockedPayment->token_no)->first();
+            if ($member) {
+                $admins = User::where('role', 'admin')->get();
+                app(NotificationDeliveryService::class)->send(
+                    $member,
+                    $admins,
+                    'Member payment received',
+                    e($member->name)." completed an online payment of {$lockedPayment->amount}.",
+                    '/admin/make_payment'
+                );
+            }
 
             return 'completed';
         });

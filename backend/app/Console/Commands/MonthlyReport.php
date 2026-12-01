@@ -24,21 +24,19 @@ class MonthlyReport extends Command
 
     public function handle()
     {
+        $currentMonth = now('Asia/Dhaka');
+        $year = $currentMonth->year;
+        $month = $currentMonth->format('F');
         $tenantContext = app(TenantContext::class);
-        Tenant::query()->where('status', 'active')->eachById(function (Tenant $tenant) use ($tenantContext) {
+        Tenant::query()->where('status', 'active')->eachById(function (Tenant $tenant) use ($tenantContext, $year, $month) {
             $tenantContext->set($tenant);
             $users = User::where('role', 'user')->get();
             foreach ($users as $user) {
-                $year = date('Y');
-                $months = [
-                    'January', 'February', 'March',
-                    'April', 'May', 'June',
-                    'July', 'August', 'September',
-                    'October', 'November', 'December',
-                ];
-                $month = $months[date('m')-1];
-            
-                $statement = MonthlyStatement::where(['year'=>$year,'month'=>$month,'token_no'=>$user->token_no])->first();
+                $statement = MonthlyStatement::where([
+                    'year' => $year,
+                    'month' => $month,
+                    'token_no' => $user->token_no,
+                ])->first();
                 if (!$statement) {
                     continue;
                 }

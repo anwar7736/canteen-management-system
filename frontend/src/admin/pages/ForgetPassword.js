@@ -105,7 +105,7 @@ class ForgetPassword extends Component {
         return (
             <Fragment>
                 <SideBar title="Reset Password">
-                    <Container className="animated zoomIn">
+                    <Container className="login-page-card animated zoomIn">
                                 <h4 className="text-danger mb-4">Step 03 : Reset Password</h4>
                                 <Form onSubmit={this.onResetPassword}>
                                 <Form.Group className="mb-3" controlId="formBasicEmail">

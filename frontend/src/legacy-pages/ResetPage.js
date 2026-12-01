@@ -33,7 +33,7 @@ class ResetPage extends React.Component{
  		<Fragment>
  			<title>Reset Password</title>
  			<NavBar/>
-			<div className="user-page-main">
+			<div className="user-page-main auth-page-main">
  			<Reset/>
  			<Footer/>
 			</div>

@@ -10,12 +10,28 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\TenantDeliverySetting;
 use App\Tenancy\TenantContext;
+use App\Services\NotificationDeliveryService;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 
 class OrderMealController extends Controller
 {
+    private function notifyOrderChange(User $actor, User $member, string $title, string $body): void
+    {
+        $recipients = $actor->role === 'admin'
+            ? collect([$member])
+            : User::where('role', 'admin')->get();
+
+        app(NotificationDeliveryService::class)->send(
+            $actor,
+            $recipients,
+            $title,
+            $body,
+            $actor->role === 'admin' ? '/order_daily_meal' : '/admin/order_daily_meal'
+        );
+    }
+
     private function defaultDeliveryCharge(): int
     {
         return (int) (TenantDeliverySetting::query()->value('default_charge') ?? 10);
@@ -207,6 +223,14 @@ class OrderMealController extends Controller
             if($result)
             {
                 $this->refreshMonthlyStatement((string) $token_no, $meal_given_date);
+                $this->notifyOrderChange(
+                    $actor,
+                    $user,
+                    $actor->role === 'admin' ? 'Meal order placed' : 'New meal order',
+                    $actor->role === 'admin'
+                        ? "Your meal order for {$meal_given_date} was placed by the admin."
+                        : e($actor->name)." placed a meal order for {$meal_given_date}."
+                );
                 return $result;
             }
         }
@@ -371,6 +395,15 @@ class OrderMealController extends Controller
             if ($previousMealDate !== $ordered_meal->meal_given_date) {
                 $this->refreshMonthlyStatement($token_no, $ordered_meal->meal_given_date);
             }
+            $member = User::findOrFail($ordered_meal->user_id);
+            $this->notifyOrderChange(
+                $actor,
+                $member,
+                'Meal order updated',
+                $actor->role === 'admin'
+                    ? "Your meal order for {$ordered_meal->meal_given_date} was updated by the admin."
+                    : e($actor->name)." updated a meal order for {$ordered_meal->meal_given_date}."
+            );
             return $result;
         }
     }
@@ -382,11 +415,24 @@ class OrderMealController extends Controller
             'meal_status' => ['required', 'in:Completed,Processing,Pending'],
         ]);
 
-        return DB::transaction(function () use ($validated) {
+        $actor = $req->user();
+
+        return DB::transaction(function () use ($validated, $actor) {
             $order = OrderMeal::whereKey($validated['order_id'])->lockForUpdate()->firstOrFail();
+            $previousStatus = $order->status;
             $order->status = $validated['meal_status'];
             $order->save();
             $this->refreshMonthlyStatement((string) $order->token_no, $order->meal_given_date);
+
+            if ($previousStatus !== $order->status) {
+                $member = User::findOrFail($order->user_id);
+                $this->notifyOrderChange(
+                    $actor,
+                    $member,
+                    'Meal status updated',
+                    "Your meal order for {$order->meal_given_date} is now {$order->status}."
+                );
+            }
 
             return 1;
         });
@@ -394,6 +440,7 @@ class OrderMealController extends Controller
 
     public function DeleteTodayOrderedMeal(Request $req)
     {
+        $actor = $req->user();
         $order_id = $req->order_id;
         $order = OrderMeal::where('id', $order_id)->first();
         $token_no =  $order->token_no;
@@ -401,6 +448,15 @@ class OrderMealController extends Controller
         if($result)
         {
             $this->refreshMonthlyStatement((string) $token_no, $order->meal_given_date);
+            $member = User::findOrFail($order->user_id);
+            $this->notifyOrderChange(
+                $actor,
+                $member,
+                'Meal order cancelled',
+                $actor->role === 'admin'
+                    ? "Your meal order for {$order->meal_given_date} was cancelled by the admin."
+                    : e($actor->name)." cancelled a meal order for {$order->meal_given_date}."
+            );
             return $result;
         }
        
@@ -408,6 +464,7 @@ class OrderMealController extends Controller
     
     public function RestoreTodayOrderedMeal(Request $req)
     {
+        $actor = $req->user();
         $order_id = $req->order_id;
         $order = OrderMeal::where('id', $order_id)->withTrashed()->first();
         $token_no =  $order->token_no;
@@ -415,6 +472,15 @@ class OrderMealController extends Controller
         if($result)
         {
             $this->refreshMonthlyStatement((string) $token_no, $order->meal_given_date);
+            $member = User::findOrFail($order->user_id);
+            $this->notifyOrderChange(
+                $actor,
+                $member,
+                'Meal order restored',
+                $actor->role === 'admin'
+                    ? "Your meal order for {$order->meal_given_date} was restored by the admin."
+                    : e($actor->name)." restored a meal order for {$order->meal_given_date}."
+            );
             return $result;
         }
     }

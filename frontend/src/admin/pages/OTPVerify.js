@@ -1,7 +1,7 @@
 import React, {Component, Fragment} from 'react';
 import Loading from '../components/loadingDiv';
 import Error from '../components/wentWrong';
-import {Button, Container, Form, Row, Col} from 'react-bootstrap';
+import {Button, Container, Form} from 'react-bootstrap';
 import SideBar from '../components/SideBar';
 import Axios from 'axios';
 import cogoToast from '../../utils/cogoToast';
@@ -172,9 +172,7 @@ class OTPVerify extends Component {
         return (
             <Fragment>
                 <SideBar title="OTP Verification">
-                    <Container>
-                        <Row>
-                            <Col xl={6} lg={6} md={{w:8, offset:3}} sm={12} xs={12}>
+                    <Container className="login-page-card animated zoomIn">
                                <h2 className="text-center text-danger">Step 02 : OTP Verification</h2>
                              <p>We've already sent 6 digits OTP number in this email : {this.state.email}</p><hr/>
                              <p>This OTP will be expired within <span id="count_down" className="text-danger">{this.state.count_down}</span></p>
@@ -193,8 +191,6 @@ class OTPVerify extends Component {
                                         <span ><Link to="/admin/login">Back to Login</Link></span>
                                     </div>
                                 </Form>
-                            </Col>
-                        </Row>
                     </Container>
                 </SideBar>
                 {this.RedirectToForgetPassword()}

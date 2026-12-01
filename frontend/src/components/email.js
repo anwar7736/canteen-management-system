@@ -78,19 +78,19 @@ RedirectToOTPVerifyPage=()=>{
 
  	return(
  		<Fragment>
- 			<Container className="mt-4 col-lg-5 col-md-5 col-sm-8 col-xs-12 animated zoomIn">
+            <Container className="login-page-card animated zoomIn">
 					    <span id="count_down" className="d-none"></span>
- 						<Form onSubmit={this.EmailVerify}>
+                <Form noValidate onSubmit={this.EmailVerify}>
  							<h2 className="text-center text-danger">Step 01 : Email Verification</h2>
 						  <Form.Group className="mb-3" controlId="formBasicEmail">
 						    <Form.Label>Enter Email Address</Form.Label>
-						    <Form.Control value={this.state.email} isInvalid={Boolean(this.state.errors.email)} aria-invalid={Boolean(this.state.errors.email)} onChange={(e)=>{this.setState({email:e.target.value, errors: {...this.state.errors, email: ''}, formError: ''})}} type="email" placeholder="Enter email address..." />
+						    <Form.Control value={this.state.email} isInvalid={Boolean(this.state.errors.email)} aria-invalid={Boolean(this.state.errors.email)} onChange={(e)=>{this.setState({email:e.target.value, errors: {...this.state.errors, email: ''}, formError: ''})}} type="email" autoComplete="email" placeholder="Enter email address..." />
 							{this.state.errors.email && <Form.Control.Feedback type="invalid">{this.state.errors.email}</Form.Control.Feedback>}
 						    <Form.Text className="text-muted">
 						    </Form.Text>
 						  </Form.Group>
 						  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-						  <Button variant="success" disabled={this.state.isDisabled} className="btn-block" type="submit">
+						  <Button variant="success" disabled={this.state.isDisabled} className="w-100" type="submit">
 						   {this.state.verifyBtn}	
 						  </Button>
                             <Link to="/login">

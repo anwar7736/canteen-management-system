@@ -15,6 +15,7 @@ use App\Models\MealRate;
 use App\Models\TenantDeliverySetting;
 use App\Models\User;
 use App\Http\Controllers\OrderMealController;
+use App\Services\BrowserPushNotificationService;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
@@ -140,6 +141,119 @@ class ApiAuthTest extends TestCase
             ->getJson('/api/GetAllNotificationForAdmin/'.$author->id.'?from_date=2026-12-31&to_date=2026-12-01')
             ->assertUnprocessable()
             ->assertJsonValidationErrors('to_date');
+    }
+
+    public function test_member_messages_are_added_to_the_tenant_admin_inbox(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Member Message Canteen',
+            'slug' => 'member-message-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        $admin = $this->createUser('admin', 'member-message-admin');
+        $member = $this->createUser('user', 'member-message-user');
+        $memberToken = $member->createToken('member-message-test', ['user'])->plainTextToken;
+        $adminToken = $admin->createToken('member-message-admin-test', ['admin'])->plainTextToken;
+
+        $this->withToken($memberToken)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->postJson('/api/SendMessage', [
+                'msg_title' => 'Meal question',
+                'msg_body' => 'Could you confirm the menu?',
+            ])
+            ->assertOk();
+
+        $notification = DB::table('notifications')
+            ->where('tenant_id', $tenant->id)
+            ->where('author_id', $member->id)
+            ->first();
+        $this->assertNotNull($notification);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $tenant->id,
+            'notification_id' => $notification->id,
+            'user_id' => $admin->id,
+            'status' => 'Latest',
+        ]);
+
+        Sanctum::actingAs($admin, ['admin']);
+        $adminInboxResponse = $this->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/GetAdminNotificationByUser/'.$admin->id);
+        $this->assertSame(200, $adminInboxResponse->status(), $adminInboxResponse->getContent());
+        $adminInboxResponse
+            ->assertJsonPath('0.msg_title', 'Meal question');
+    }
+
+    public function test_tenant_admin_and_platform_admin_can_reply_in_a_scoped_support_thread(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Support Thread Canteen',
+            'slug' => 'support-thread-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        $admin = $this->createUser('admin', 'support-thread-admin');
+        $platformAdmin = $this->createPlatformAdmin();
+        $pushNotifications = \Mockery::mock(BrowserPushNotificationService::class);
+        $pushNotifications->shouldReceive('sendToUsers')
+            ->times(3)
+            ->withArgs(function ($recipients, array $payload) use ($tenant, $admin, $platformAdmin) {
+                $recipientIds = collect($recipients)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                if ($payload['url'] === '/platform/support') {
+                    return in_array($platformAdmin->id, $recipientIds, true);
+                }
+
+                return $payload['url'] === '/t/'.$tenant->slug.'/admin/support'
+                    && in_array($admin->id, $recipientIds, true);
+            });
+        $this->app->instance(BrowserPushNotificationService::class, $pushNotifications);
+        $adminToken = $admin->createToken('support-thread-admin-test', ['admin'])->plainTextToken;
+        $createResponse = $this->withToken($adminToken)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->postJson('/api/tenant/support/conversations', [
+                'subject' => 'Payment callback issue',
+                'body' => 'A payment remains pending after checkout.',
+            ])
+            ->assertCreated();
+        $conversationId = $createResponse->json('id');
+        $this->assertNotEmpty($conversationId);
+
+        Sanctum::actingAs($platformAdmin, ['platform_admin']);
+        $platformInboxResponse = $this
+            ->getJson('/api/platform/support/conversations');
+        $this->assertSame(200, $platformInboxResponse->status(), $platformInboxResponse->getContent());
+        $platformInboxResponse
+            ->assertJsonPath('data.0.tenant.slug', $tenant->slug)
+            ->assertJsonPath('data.0.subject', 'Payment callback issue');
+        $this
+            ->postJson('/api/platform/support/conversations/'.$conversationId.'/messages', [
+                'body' => 'We are checking the payment gateway callback.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('messages.1.author_role', 'platform_admin');
+
+        Sanctum::actingAs($admin, ['admin']);
+        $this->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/tenant/support/conversations/'.$conversationId)
+            ->assertOk()
+            ->assertJsonPath('messages.1.body', 'We are checking the payment gateway callback.');
+        $this->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->postJson('/api/tenant/support/conversations/'.$conversationId.'/messages', [
+                'body' => 'The tenant admin has added more details.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('messages.2.author_role', 'admin');
+        $otherTenant = Tenant::create([
+            'name' => 'Other Support Canteen',
+            'slug' => 'other-support-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($otherTenant);
+        $otherAdmin = $this->createUser('admin', 'other-support-admin');
+        Sanctum::actingAs($otherAdmin, ['admin']);
+        $this->withHeader('X-Tenant-Slug', $otherTenant->slug)
+            ->getJson('/api/tenant/support/conversations/'.$conversationId)
+            ->assertNotFound();
     }
 
     public function test_user_login_issues_a_sanctum_token_and_cannot_access_admin_routes(): void
@@ -447,6 +561,17 @@ class ApiAuthTest extends TestCase
             'token_no' => (string) $member->token_no,
             'meal_given_date' => $date,
         ]);
+        $adminOrderNotificationId = DB::table('notifications')
+            ->where('tenant_id', $member->tenant_id)
+            ->where('author_id', $admin->id)
+            ->where('msg_title', 'Meal order placed')
+            ->value('id');
+        $this->assertNotNull($adminOrderNotificationId);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $member->tenant_id,
+            'notification_id' => $adminOrderNotificationId,
+            'user_id' => $member->id,
+        ]);
 
         $nextDate = '2027-01-21';
         $this->withToken($token)->postJson('/api/AdminOrderDailyMeal', [
@@ -649,6 +774,18 @@ class ApiAuthTest extends TestCase
             ->postJson('/api/OrderDailyMeal', $order)
             ->assertOk();
 
+        $memberOrderNotificationId = DB::table('notifications')
+            ->where('tenant_id', $tenant->id)
+            ->where('author_id', $member->id)
+            ->where('msg_title', 'New meal order')
+            ->value('id');
+        $this->assertNotNull($memberOrderNotificationId);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $tenant->id,
+            'notification_id' => $memberOrderNotificationId,
+            'user_id' => $admin->id,
+        ]);
+
         $orderId = DB::table('order_meals')->where('user_id', $member->id)->value('id');
         $this->assertDatabaseHas('order_meals', [
             'id' => $orderId,
@@ -662,6 +799,17 @@ class ApiAuthTest extends TestCase
             'meal_status' => 'Completed',
         ])
             ->assertOk();
+        $statusNotificationId = DB::table('notifications')
+            ->where('tenant_id', $tenant->id)
+            ->where('author_id', $admin->id)
+            ->where('msg_title', 'Meal status updated')
+            ->value('id');
+        $this->assertNotNull($statusNotificationId);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $tenant->id,
+            'notification_id' => $statusNotificationId,
+            'user_id' => $member->id,
+        ]);
 
         $this->assertDatabaseHas('monthly_statements', [
             'tenant_id' => $tenant->id,
@@ -1280,6 +1428,18 @@ class ApiAuthTest extends TestCase
             'amount' => 25,
         ])->assertOk()->assertSeeText('1');
 
+        $paymentReceivedNotificationId = DB::table('notifications')
+            ->where('tenant_id', $member->tenant_id)
+            ->where('author_id', $admin->id)
+            ->where('msg_title', 'Payment received')
+            ->value('id');
+        $this->assertNotNull($paymentReceivedNotificationId);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $member->tenant_id,
+            'notification_id' => $paymentReceivedNotificationId,
+            'user_id' => $member->id,
+        ]);
+
         $paymentId = DB::table('payments')->where('status', 'Paid')->value('id');
         $this->withToken($token)->postJson('/api/EditPayment', [
             'payment_id' => $paymentId,
@@ -1289,6 +1449,18 @@ class ApiAuthTest extends TestCase
             'status' => 'Paid',
             'amount' => 150,
         ])->assertOk()->assertSeeText('1');
+
+        $paymentUpdatedNotificationId = DB::table('notifications')
+            ->where('tenant_id', $member->tenant_id)
+            ->where('author_id', $admin->id)
+            ->where('msg_title', 'Payment updated')
+            ->value('id');
+        $this->assertNotNull($paymentUpdatedNotificationId);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $member->tenant_id,
+            'notification_id' => $paymentUpdatedNotificationId,
+            'user_id' => $member->id,
+        ]);
 
         $this->assertStatementTotals($member->token_no, $year, 'January', 0, 100, 0);
         $this->assertStatementTotals($member->token_no, $year, 'February', 150, 0, 50);

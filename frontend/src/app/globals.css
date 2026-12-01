@@ -656,6 +656,7 @@ html.dark .auth-error {
 }
 
 .user-shell:not(.is-authenticated) + .user-page-main {
+  margin-left: 0;
   padding-top: calc(var(--preview-banner-offset) + 22px);
 }
 
@@ -677,6 +678,19 @@ html.dark .auth-error {
 .user-page-main > .container.col-lg-5 {
   margin-top: auto !important;
   margin-bottom: auto !important;
+}
+
+.user-page-main.auth-page-main {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.user-page-main.auth-page-main > .container.login-page-card {
+  width: min(100%, 560px);
+  max-width: 560px;
+  margin: 0 auto !important;
+  align-self: center;
+  justify-self: center;
 }
 
 .user-page-main > main {
@@ -2782,6 +2796,18 @@ body {
   font-weight: 750;
 }
 
+.security-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 18px;
+}
+
+.security-status-row .security-status {
+  margin: 0;
+}
+
 .security-status.is-enabled {
   background: #dcfce7;
   color: #166534;
@@ -2993,6 +3019,10 @@ body {
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
+}
+
+.notification-panel form .notification-form-actions button {
+  margin-top: 0;
 }
 
 .notification-unavailable {

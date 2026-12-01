@@ -85,7 +85,7 @@ class EmailVerify extends Component {
         return (
             <Fragment>
                 <SideBar title="Email Verification">
-                    <div className="container animated zoomIn">
+                    <Container className="login-page-card animated zoomIn">
 
                                 <h4 className="text-danger mb-4">Step 01 : Email Verification</h4>
                                 <Form onSubmit={this.EmailVerify}>
@@ -102,7 +102,7 @@ class EmailVerify extends Component {
                                         <span ><Link to="/admin/login">Back to Login</Link></span>
                                     </div>
                                 </Form>
-                    </div>
+                    </Container>
                 </SideBar>
                 {this.RedirectToOTPPage()}
                 {this.RedirectToHome()}

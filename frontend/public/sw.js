@@ -30,6 +30,61 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+
+  const title = typeof payload.title === 'string' ? payload.title : 'Canteen update';
+  const body = typeof payload.body === 'string' ? payload.body : '';
+  let url = '/';
+  try {
+    const candidate = new URL(payload.url, self.location.origin);
+    if (candidate.origin === self.location.origin) {
+      url = `${candidate.pathname}${candidate.search}${candidate.hash}`;
+    }
+  } catch {
+    url = '/';
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/canteen-icon.svg',
+      badge: '/canteen-icon.svg',
+      data: { url },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const path = event.notification.data?.url;
+  let targetUrl = new URL('/', self.location.origin).href;
+  try {
+    const candidate = new URL(path, self.location.origin);
+    if (candidate.origin === self.location.origin) {
+      targetUrl = candidate.href;
+    }
+  } catch {
+    targetUrl = new URL('/', self.location.origin).href;
+  }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const existingClient = clients.find((client) => client.url === targetUrl);
+      if (existingClient) {
+        return existingClient.focus();
+      }
+
+      return self.clients.openWindow(targetUrl);
+    })
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);

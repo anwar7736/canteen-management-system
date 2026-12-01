@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\Tenant;
 use App\Tenancy\TenantContext;
+use App\Services\BrowserPushNotificationService;
 
 class PaymentReminder extends Command
 {
@@ -41,11 +42,19 @@ class PaymentReminder extends Command
                 ->pluck('total_payment', 'token_no');
 
             User::where('role', 'user')->chunkById(500, function ($users) use ($paymentsByToken) {
+                $reminderUsers = [];
                 foreach ($users as $user) {
                     if ((float) $paymentsByToken->get($user->token_no, 0) < 1500) {
                         Notification::send($user, new SomePaymentReminder($user->name));
+                        $reminderUsers[] = $user;
                     }
                 }
+
+                app(BrowserPushNotificationService::class)->sendToUsers($reminderUsers, [
+                    'title' => 'Payment reminder',
+                    'body' => 'Your monthly settled payment is below BDT 1,500. Please review your balance.',
+                    'url' => '/payment_summary',
+                ]);
             });
         });
     }

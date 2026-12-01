@@ -384,7 +384,7 @@ EditNotification=()=>{
 					{this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-			      <div className="d-flex align-items-center gap-2 mt-3">
+			      <div className="notification-form-actions d-flex align-items-center gap-2 mt-3">
 			        <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
 				    <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary">Clear</button>
 			      </div>
@@ -428,7 +428,7 @@ EditNotification=()=>{
 					{this.state.errors.email_body && <p className="field-error" role="alert">{this.state.errors.email_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-			      <div className="d-flex align-items-center gap-2 mt-3">
+			      <div className="notification-form-actions d-flex align-items-center gap-2 mt-3">
 			        <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
 			        <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary">Clear</button>
 			      </div>

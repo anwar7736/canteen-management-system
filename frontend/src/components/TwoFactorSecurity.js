@@ -1,8 +1,9 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Button, Card, Form} from 'react-bootstrap';
 import {QRCodeSVG} from 'qrcode.react';
 import Axios from 'axios';
 import API from '../api/API';
+import cogoToast from '../utils/cogoToast';
 import {getFormError} from '../utils/formValidation';
 
 function TwoFactorSecurity() {
@@ -12,8 +13,10 @@ function TwoFactorSecurity() {
     const [code, setCode] = useState('');
     const [loading, setLoading] = useState(true);
     const [pending, setPending] = useState(false);
+    const [secretCopied, setSecretCopied] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const copiedTimeout = useRef(null);
 
     useEffect(() => {
         Axios.get(API.TwoFactorStatus)
@@ -22,10 +25,13 @@ function TwoFactorSecurity() {
             .finally(() => setLoading(false));
     }, []);
 
+    useEffect(() => () => window.clearTimeout(copiedTimeout.current), []);
+
     async function beginSetup() {
         setPending(true);
         setError('');
         setNotice('');
+        setSecretCopied(false);
         try {
             const response = await Axios.post(API.TwoFactorSetup);
             setSecret(response.data.secret);
@@ -48,6 +54,7 @@ function TwoFactorSecurity() {
             setSecret('');
             setOtpauthUrl('');
             setCode('');
+            setSecretCopied(false);
             setNotice('Two-factor authentication is enabled.');
         } catch (requestError) {
             setError(getFormError(requestError));
@@ -67,6 +74,7 @@ function TwoFactorSecurity() {
             setSecret('');
             setOtpauthUrl('');
             setCode('');
+            setSecretCopied(false);
             setNotice('Two-factor authentication has been disabled.');
         } catch (requestError) {
             setError(getFormError(requestError));
@@ -78,7 +86,10 @@ function TwoFactorSecurity() {
     async function copySecret() {
         try {
             await navigator.clipboard.writeText(secret);
-            setNotice('Setup key copied to clipboard.');
+            setSecretCopied(true);
+            cogoToast.success('Setup key copied to clipboard.');
+            window.clearTimeout(copiedTimeout.current);
+            copiedTimeout.current = window.setTimeout(() => setSecretCopied(false), 2500);
         } catch (clipboardError) {
             console.error('Unable to copy the authenticator setup key:', clipboardError);
             setError('Clipboard access is unavailable. Select and copy the setup key manually.');
@@ -96,14 +107,16 @@ function TwoFactorSecurity() {
                     </p>
                     {loading ? <p>Loading security settings…</p> : (
                         <>
-                            <div className={`security-status ${enabled ? 'is-enabled' : 'is-disabled'}`}>
-                                {enabled ? 'Enabled' : 'Not enabled'}
+                            <div className="security-status-row">
+                                <div className={`security-status ${enabled ? 'is-enabled' : 'is-disabled'}`}>
+                                    {enabled ? 'Enabled' : 'Not enabled'}
+                                </div>
+                                {!enabled && !secret && (
+                                    <Button variant="success" onClick={beginSetup} disabled={pending}>
+                                        {pending ? 'Preparing setup…' : 'Set up authenticator'}
+                                    </Button>
+                                )}
                             </div>
-                            {!enabled && !secret && (
-                                <Button variant="success" onClick={beginSetup} disabled={pending}>
-                                    {pending ? 'Preparing setup…' : 'Set up authenticator'}
-                                </Button>
-                            )}
                             {!enabled && secret && (
                                 <Form onSubmit={confirmSetup}>
                                     <div className="two-factor-setup">
@@ -115,7 +128,7 @@ function TwoFactorSecurity() {
                                             <p>Use an authenticator app, or enter this setup key manually.</p>
                                             <code className="two-factor-secret">{secret}</code>
                                             <Button type="button" variant="outline-secondary" size="sm" onClick={copySecret}>
-                                                Copy setup key
+                                                {secretCopied ? 'Copied' : 'Copy setup key'}
                                             </Button>
                                         </div>
                                     </div>

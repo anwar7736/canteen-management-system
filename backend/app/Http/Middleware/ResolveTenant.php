@@ -27,7 +27,8 @@ class ResolveTenant
             $request->is('api/member/register') ||
             $request->is('api/member/register/*') ||
             $request->is('api/login/tenant-options') ||
-            $request->is('api/public/tenants')
+            $request->is('api/public/tenants') ||
+            $request->is('api/push/vapid-public-key')
         ) {
             return $next($request);
         }

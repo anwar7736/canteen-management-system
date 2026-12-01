@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\DailyBazarCost;
+use App\Notifications\MonthlyReportNotification;
 use App\Notifications\OrderReminder;
 use App\Notifications\SomePaymentReminder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -126,6 +127,34 @@ class ConsoleQueryOptimizationTest extends TestCase
         $this->assertSame('active', $paidUser->fresh()->status);
         $this->assertSame('inactive', $underpaidUser->fresh()->status);
         $this->assertSame('inactive', $pendingUser->fresh()->status);
+    }
+
+    public function test_monthly_report_emails_users_with_a_statement_for_the_current_dhaka_month(): void
+    {
+        Notification::fake();
+        $user = $this->createUser('monthly-report');
+        $now = now('Asia/Dhaka');
+
+        DB::table('monthly_statements')->insert([
+            'tenant_id' => $user->tenant_id,
+            'year' => $now->year,
+            'month' => $now->format('F'),
+            'token_no' => $user->token_no,
+            'total_lunch' => 1,
+            'lunch_cost' => 100,
+            'total_dinner' => 0,
+            'dinner_cost' => 0,
+            'total_meal' => 1,
+            'total_delivery_charge' => 0,
+            'total_cost' => 100,
+            'total_payment' => 0,
+            'give' => 100,
+            'take' => 0,
+        ]);
+
+        Artisan::call('monthly:report');
+
+        Notification::assertSentTo($user, MonthlyReportNotification::class);
     }
 
     private function createUser(string $username): User

@@ -3,12 +3,13 @@ import {Link, NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faChartLine, faHouse,
-    faKey, faListCheck, faMoneyBillWave, faPowerOff, faShieldHalved, faUser,
+    faEnvelope, faKey, faListCheck, faMoneyBillWave, faPowerOff, faShieldHalved, faUser,
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
 import API from '../api/API';
 import {signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../utils/sidebarScroll';
+import BrowserPushToggle from './BrowserPushToggle';
 
 const primaryLinks = [
     {to: '/', label: 'Dashboard', icon: faHouse, end: true},
@@ -18,6 +19,7 @@ const primaryLinks = [
     {to: '/day_wise_meal', label: 'Meal reports', icon: faChartLine},
     {to: '/dailyMealItem', label: 'Meal schedule', icon: faBookOpen},
     {to: '/all_notification', label: 'Messages', icon: faBell},
+    {to: '/send_message', label: 'Send message', icon: faEnvelope},
 ];
 
 function NavigationBar() {
@@ -202,6 +204,7 @@ function NavigationBar() {
                         </div>
                     </div>
                     <div className="flex items-center gap-3">
+                        <BrowserPushToggle panel="member" />
                         <Link
                             to="/admin_notification"
                             className="relative grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"

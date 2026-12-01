@@ -131,7 +131,7 @@ RedirectToHomePage=()=>{
 	const {errors} = this.state;
  	return(
  		<Fragment>
- 			<Container className="login-page-card mt-4 col-lg-5 col-md-7 col-sm-10 col-xs-12 animated zoomIn">
+            <Container className="login-page-card animated zoomIn">
  						<Form noValidate onSubmit={this.Login}>
  							<p className="mb-2 text-center text-xs font-bold uppercase tracking-[.15em] text-emerald-700">Member portal</p>
  							<h3 className="text-center text-success"><b>{localStorage.getItem('shop_name')}</b></h3>

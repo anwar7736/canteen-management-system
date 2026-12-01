@@ -33,7 +33,7 @@ class OTPPage extends React.Component{
  		<Fragment>
  		    <title>OTP Verification</title>
  			<NavBar/>
-			<div className="user-page-main">
+			<div className="user-page-main auth-page-main">
  			<OTPVerify/>
  			<Footer/>
 			</div>

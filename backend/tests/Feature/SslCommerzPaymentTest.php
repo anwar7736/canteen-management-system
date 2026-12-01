@@ -201,6 +201,17 @@ class SslCommerzPaymentTest extends TestCase
     public function test_success_callback_resolves_tenant_and_updates_statement_once(): void
     {
         $user = $this->createUser();
+        $admin = User::create([
+            'tenant_id' => $user->tenant_id,
+            'name' => 'Payment Notification Admin',
+            'username' => 'payment-notification-admin',
+            'email' => 'payment-notification-admin@example.test',
+            'phone' => '01700000001',
+            'token_no' => 123457,
+            'role' => 'admin',
+            'status' => 'active',
+            'password' => Hash::make('test-password'),
+        ]);
         $this->createStatement($user);
         $transactionId = 'SSL-SANDBOX-TRANSACTION-001';
         $this->createPendingPayment($user, $transactionId, 25);
@@ -231,6 +242,17 @@ class SslCommerzPaymentTest extends TestCase
             'give' => 65,
             'take' => 0,
         ]);
+        $paymentNotificationId = DB::table('notifications')
+            ->where('tenant_id', $user->tenant_id)
+            ->where('author_id', $user->id)
+            ->where('msg_title', 'Member payment received')
+            ->value('id');
+        $this->assertNotNull($paymentNotificationId);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $user->tenant_id,
+            'notification_id' => $paymentNotificationId,
+            'user_id' => $admin->id,
+        ]);
     }
 
     public function test_unknown_and_invalid_callbacks_do_not_complete_a_payment(): void
@@ -254,6 +276,7 @@ class SslCommerzPaymentTest extends TestCase
             'transaction_id' => $transactionId,
             'status' => 'Pending',
         ]);
+        $this->assertDatabaseCount('notifications', 0);
     }
 
     public function test_fail_and_cancel_callbacks_only_change_pending_payments(): void

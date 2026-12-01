@@ -11,6 +11,7 @@ import {
     PAYMENT_OPTIONS_KEY,
     type PaymentOptions,
 } from '../lib/payment-options';
+import {getCurrentMonthPeriod} from '../utils/dateRange';
 
 const PAYMENT_MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -22,8 +23,7 @@ class PaymentPage extends Component {
         redirectStatus: false,
         paymentOptions: DEFAULT_PAYMENT_OPTIONS,
         selectedMethod: 'qr',
-        selectedYear: String(new Date().getFullYear()),
-        selectedMonth: PAYMENT_MONTHS[new Date().getMonth()],
+        selectedPeriod: getCurrentMonthPeriod(),
         amount: '',
         checkoutPending: false,
         checkoutError: '',
@@ -61,8 +61,14 @@ class PaymentPage extends Component {
 
     startOnlinePayment = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const {selectedYear, selectedMonth, amount} = this.state;
+        const {selectedPeriod, amount} = this.state;
+        const [year, monthNumber] = selectedPeriod.split('-');
+        const month = PAYMENT_MONTHS[Number(monthNumber) - 1];
         const numericAmount = Number(amount);
+        if (!year || !month) {
+            this.setState({checkoutError: 'Choose a valid statement month.'});
+            return;
+        }
         if (!amount || !Number.isFinite(numericAmount) || numericAmount < 10 || numericAmount > 500000) {
             this.setState({checkoutError: 'Enter an amount between BDT 10 and BDT 500,000.'});
             return;
@@ -71,8 +77,8 @@ class PaymentPage extends Component {
         this.setState({checkoutPending: true, checkoutError: ''});
         try {
             const response = await Axios.post(API.StartMemberPayment, {
-                year: Number(selectedYear),
-                month: selectedMonth,
+                year: Number(year),
+                month,
                 amount: numericAmount.toFixed(2),
             });
             const gatewayUrl = response.data?.gateway_url;
@@ -102,8 +108,7 @@ class PaymentPage extends Component {
             redirectStatus,
             paymentOptions,
             selectedMethod,
-            selectedYear,
-            selectedMonth,
+            selectedPeriod,
             amount,
             checkoutPending,
             checkoutError,
@@ -224,27 +229,14 @@ class PaymentPage extends Component {
                             </p>
                             <form className="mt-4 space-y-3" onSubmit={this.startOnlinePayment}>
                                 <label className="block text-sm font-medium text-[var(--text-primary)]">
-                                    Statement year
-                                    <select
-                                        className="form-control mt-1"
-                                        value={selectedYear}
-                                        onChange={(event) => this.setState({selectedYear: event.target.value})}
-                                    >
-                                        {[0, 1, 2].map((offset) => {
-                                            const year = String(new Date().getFullYear() - offset);
-                                            return <option key={year} value={year}>{year}</option>;
-                                        })}
-                                    </select>
-                                </label>
-                                <label className="block text-sm font-medium text-[var(--text-primary)]">
                                     Statement month
-                                    <select
+                                    <input
                                         className="form-control mt-1"
-                                        value={selectedMonth}
-                                        onChange={(event) => this.setState({selectedMonth: event.target.value})}
-                                    >
-                                        {PAYMENT_MONTHS.map((month) => <option key={month} value={month}>{month}</option>)}
-                                    </select>
+                                        type="month"
+                                        value={selectedPeriod}
+                                        onChange={(event) => this.setState({selectedPeriod: event.target.value, checkoutError: ''})}
+                                        required
+                                    />
                                 </label>
                                 <label className="block text-sm font-medium text-[var(--text-primary)]">
                                     Amount (BDT)
@@ -260,7 +252,7 @@ class PaymentPage extends Component {
                                     />
                                 </label>
                                 {checkoutError && <p className="m-0 text-sm text-red-600" role="alert">{checkoutError}</p>}
-                                <button className="btn btn-success w-full" type="submit" disabled={checkoutPending}>
+                                <button className="btn btn-success w-full whitespace-nowrap px-3 py-2 text-sm leading-tight" type="submit" disabled={checkoutPending}>
                                     {checkoutPending ? 'Starting secure checkout…' : 'Continue to SSLCommerz'}
                                 </button>
                             </form>

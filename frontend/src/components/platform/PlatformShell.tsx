@@ -9,16 +9,20 @@ import {
   faBars,
   faBuilding,
   faCreditCard,
+  faLifeRing,
   faHouse,
   faLayerGroup,
   faPowerOff,
 } from '@fortawesome/free-solid-svg-icons';
+import { rememberSidebarScroll, restoreSidebarScroll } from '../../utils/sidebarScroll';
+import BrowserPushToggle from '../BrowserPushToggle';
 
 const navigation = [
   { href: '/platform', label: 'Overview', icon: faHouse },
   { href: '/platform#canteens', label: 'Canteens', icon: faBuilding },
   { href: '/platform#plans', label: 'Plans', icon: faLayerGroup },
   { href: '/platform/payments', label: 'Payments', icon: faCreditCard },
+  { href: '/platform/support', label: 'Support inbox', icon: faLifeRing },
 ];
 
 export default function PlatformShell({ children }: { children: ReactNode }) {
@@ -28,6 +32,10 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
+    restoreSidebarScroll();
+  }, [pathname]);
+
+  useEffect(() => {
     const updateHash = () => setHash(window.location.hash);
     updateHash();
     window.addEventListener('hashchange', updateHash);
@@ -35,7 +43,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
   }, []);
 
   function isActive(href: string) {
-    if (href === '/platform/payments') return pathname === href;
+    if (href === '/platform/payments' || href === '/platform/support') return pathname === href;
     if (href === '/platform') return pathname === href && !hash;
     return pathname === '/platform' && hash === href.slice('/platform'.length);
   }
@@ -64,7 +72,10 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
               scroll={href.includes('#') ? undefined : false}
               className={`sidebar-link ${isActive(href) ? 'active' : ''}`}
               aria-current={isActive(href) ? 'page' : undefined}
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => {
+                rememberSidebarScroll(new URL(href, window.location.origin).pathname);
+                setSidebarOpen(false);
+              }}
             >
               <FontAwesomeIcon icon={icon} aria-hidden="true" />
               <span>{label}</span>
@@ -97,6 +108,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
           <div className="topbar-shop">Platform administration</div>
           <div className="topbar-caption truncate">CanteenOS control plane</div>
         </div>
+        <BrowserPushToggle panel="platform" />
         <button
           type="button"
           className="platform-signout ml-auto"

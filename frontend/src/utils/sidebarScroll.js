@@ -1,4 +1,4 @@
-const SIDEBAR_SCROLL_KEY = 'canteen-sidebar-scroll-position';
+const SIDEBAR_SCROLL_KEY = 'canteen-sidebar-scroll-position-v2';
 
 export function rememberSidebarScroll(targetPath) {
     if (typeof window === 'undefined') return;
@@ -8,10 +8,13 @@ export function rememberSidebarScroll(targetPath) {
         return;
     }
 
+    const sidebar = document.querySelector('.user-sidebar, .admin-sidebar');
+    if (!sidebar) return;
+
     window.sessionStorage.setItem(SIDEBAR_SCROLL_KEY, JSON.stringify({
         targetPath,
-        left: window.scrollX,
-        top: window.scrollY,
+        left: sidebar.scrollLeft,
+        top: sidebar.scrollTop,
     }));
 }
 
@@ -40,7 +43,9 @@ export function restoreSidebarScroll() {
 
     window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-            window.scrollTo({left: position.left, top: position.top, behavior: 'auto'});
+            const sidebar = document.querySelector('.user-sidebar, .admin-sidebar');
+            if (!sidebar) return;
+            sidebar.scrollTo({left: position.left, top: position.top, behavior: 'auto'});
         });
     });
 }
