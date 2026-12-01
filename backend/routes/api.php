@@ -7,6 +7,15 @@ use App\Http\Controllers\DeliveryManagementController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayWiseMealController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MemberAssistantController;
+use App\Http\Controllers\MemberPaymentDiagnosticController;
+use App\Http\Controllers\MemberReportController;
+use App\Http\Controllers\PlatformAdminAssistantController;
+use App\Http\Controllers\PlatformAdminNotificationController;
+use App\Http\Controllers\TenantAdminAssistantController;
+use App\Http\Controllers\TenantAdminAssistantActionController;
+use App\Http\Controllers\TenantAdminPaymentDiagnosticController;
+use App\Http\Controllers\TenantAdminReportController;
 use App\Http\Controllers\MealRateController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberRegistrationController;
@@ -23,6 +32,7 @@ use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\SslCommerzPaymentController;
 use App\Http\Controllers\SupportMessageController;
 use App\Http\Controllers\TenantRegistrationController;
+use App\Http\Controllers\TenantFaqController;
 use App\Http\Controllers\TenantSignupVerificationController;
 use App\Http\Controllers\TwoFactorAuthenticationController;
 use Illuminate\Http\Request;
@@ -51,6 +61,22 @@ Route::middleware('throttle:10,1')->prefix('member/register')->group(function ()
 });
 
 Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->group(function () {
+    Route::get('/notifications', [PlatformAdminNotificationController::class, 'index']);
+    Route::post('/notifications/{notificationId}/read', [PlatformAdminNotificationController::class, 'markRead'])
+        ->middleware('throttle:30,1');
+    Route::post('/assistant/message', [PlatformAdminAssistantController::class, 'message'])
+        ->middleware('throttle:10,1');
+    Route::get('/assistant/notice-tenants', [PlatformAdminAssistantController::class, 'noticeTenants']);
+    Route::get('/assistant/status-tenants', [PlatformAdminAssistantController::class, 'statusTenants']);
+    Route::post('/assistant/notices/drafts', [PlatformAdminAssistantController::class, 'createNoticeDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/assistant/notices/drafts/{draftId}/confirm', [PlatformAdminAssistantController::class, 'confirmNotice'])
+        ->middleware('throttle:10,1');
+    Route::post('/assistant/tenant-status/drafts', [PlatformAdminAssistantController::class, 'createTenantStatusDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/assistant/tenant-status/drafts/{draftId}/confirm', [PlatformAdminAssistantController::class, 'confirmTenantStatus'])
+        ->middleware('throttle:10,1');
+
     Route::post('/push/subscription/status', [PushSubscriptionController::class, 'status'])->middleware('throttle:60,1');
     Route::post('/push/subscription', [PushSubscriptionController::class, 'subscribe'])->middleware('throttle:20,1');
     Route::delete('/push/subscription', [PushSubscriptionController::class, 'unsubscribe'])->middleware('throttle:20,1');
@@ -91,6 +117,13 @@ Route::get('/GetMealRate', [MealRateController::class, 'GetMealRate']);
 
 Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:user', 'owned.api'])->group(function () {
     Route::get('/user', fn (Request $request) => $request->user());
+    Route::post('/user/assistant/message', [MemberAssistantController::class, 'message'])
+        ->middleware('throttle:10,1');
+    Route::post('/user/assistant/report', [MemberReportController::class, 'generate'])
+        ->middleware('throttle:20,1');
+    Route::get('/user/assistant/payments', [MemberPaymentDiagnosticController::class, 'index']);
+    Route::post('/user/assistant/payment-diagnose', [MemberPaymentDiagnosticController::class, 'diagnose'])
+        ->middleware('throttle:20,1');
     Route::get('/delivery/config', [DeliveryManagementController::class, 'config']);
 
     Route::post('/member/payment/checkout', [SslCommerzPaymentController::class, 'checkoutMember'])
@@ -168,6 +201,50 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
 });
 
 Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:admin'])->group(function () {
+    Route::get('/tenant/meal-menus', [DailyMealItemController::class, 'index']);
+    Route::post('/tenant/meal-menus', [DailyMealItemController::class, 'store']);
+    Route::put('/tenant/meal-menus/{mealMenu}', [DailyMealItemController::class, 'update']);
+    Route::delete('/tenant/meal-menus/{mealMenu}', [DailyMealItemController::class, 'destroy']);
+
+    Route::post('/tenant/assistant/message', [TenantAdminAssistantController::class, 'message'])
+        ->middleware('throttle:10,1');
+    Route::get('/tenant/assistant/members', [TenantAdminAssistantController::class, 'members'])
+        ->middleware('throttle:30,1');
+    Route::post('/tenant/assistant/members/status-drafts', [TenantAdminAssistantActionController::class, 'createMemberStatusDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/members/status-drafts/{draftId}/confirm', [TenantAdminAssistantActionController::class, 'confirmMemberStatus'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/meal-settings/drafts', [TenantAdminAssistantActionController::class, 'createMealSettingsDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/meal-settings/drafts/{draftId}/confirm', [TenantAdminAssistantActionController::class, 'confirmMealSettings'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/delivery/drafts', [TenantAdminAssistantActionController::class, 'createDeliveryManagementDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/delivery/drafts/{draftId}/confirm', [TenantAdminAssistantActionController::class, 'confirmDeliveryManagement'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/announcements/drafts', [TenantAdminAssistantActionController::class, 'createAnnouncementDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/announcements/drafts/{draftId}/confirm', [TenantAdminAssistantActionController::class, 'confirmAnnouncement'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/platform-notices/drafts', [TenantAdminAssistantActionController::class, 'createPlatformNoticeDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/platform-notices/drafts/{draftId}/confirm', [TenantAdminAssistantActionController::class, 'confirmPlatformNotice'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/bazar-costs/drafts', [TenantAdminAssistantActionController::class, 'createBazarCostDraft'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/bazar-costs/drafts/{draftId}/confirm', [TenantAdminAssistantActionController::class, 'confirmBazarCost'])
+        ->middleware('throttle:10,1');
+    Route::post('/tenant/assistant/report', [TenantAdminReportController::class, 'generate'])
+        ->middleware('throttle:20,1');
+    Route::get('/tenant/assistant/payments', [TenantAdminPaymentDiagnosticController::class, 'index']);
+    Route::post('/tenant/assistant/payment-diagnose', [TenantAdminPaymentDiagnosticController::class, 'diagnose'])
+        ->middleware('throttle:20,1');
+
+    Route::get('/tenant/faqs', [TenantFaqController::class, 'index']);
+    Route::post('/tenant/faqs', [TenantFaqController::class, 'store'])->middleware('throttle:20,1');
+    Route::put('/tenant/faqs/{faqId}', [TenantFaqController::class, 'update'])->middleware('throttle:20,1');
+    Route::delete('/tenant/faqs/{faqId}', [TenantFaqController::class, 'destroy'])->middleware('throttle:20,1');
+
     Route::get('/delivery/management', [DeliveryManagementController::class, 'management']);
     Route::put('/delivery/settings', [DeliveryManagementController::class, 'updateSettings']);
     Route::post('/delivery/partners', [DeliveryManagementController::class, 'storePartner']);

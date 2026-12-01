@@ -4,91 +4,119 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\DailyBazarCost;
+use Illuminate\Support\Carbon;
 
 class DailyBazarCostController extends Controller
 {
-    
-    function GetAllBazarCost()
+    public function GetAllBazarCost()
     {
-        $data = DailyBazarCost::orderBy('id', 'desc')->get();
-        return $data;
-    } 
+        return DailyBazarCost::query()
+            ->whereNull('deleted_at')
+            ->orderByDesc('id')
+            ->get();
+    }
 
-    function GetBazarCostByDate(Request $req)
+    public function GetBazarCostByDate(Request $request)
     {
-        $validated = $req->validate([
+        $validated = $request->validate([
             'from_date' => ['required', 'date_format:Y-m-d'],
             'to_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:from_date'],
         ]);
 
-        $data = DailyBazarCost::whereBetween('date', [$validated['from_date'], $validated['to_date']])->get();
-        return $data;
-    }
-    
-    function GetBazarCostById(Request $req)
-    {
-        $cost_id = $req->cost_id;
-        $data = DailyBazarCost::where('id', $cost_id)->first();
-        return $data;
+        return DailyBazarCost::query()
+            ->whereNull('deleted_at')
+            ->whereBetween('date', [$validated['from_date'], $validated['to_date']])
+            ->get();
     }
 
-    function AddDailyBazarCost(Request $req)
+    public function GetBazarCostById(Request $request)
     {
-        $name = $req->name;
-        $amount = $req->amount;
-        date_default_timezone_set('Asia/Dhaka');
-        $year = date('Y');
-        $months = ["January", "February", "March", "April", "May", "June", "July", "August", "September","October",	"November", "December"];
-        $month = $months[date('m')-1];
-        $date = date('Y-m-d');
-        $result = DailyBazarCost::updateOrCreate(
-                                    ['date'=> $date],
-                                    [
-                                    'year' => $year,
-                                    'month' => $month,
-                                    'name' => $name,
-                                    'amount' => $amount,
-                                ]);
-        return $result ? 1 : 0;
+        $validated = $request->validate([
+            'cost_id' => ['required', 'integer'],
+        ]);
+
+        return DailyBazarCost::query()
+            ->whereNull('deleted_at')
+            ->whereKey($validated['cost_id'])
+            ->firstOrFail();
     }
-    
-    function EditDailyBazarCost(Request $req)
+
+    public function AddDailyBazarCost(Request $request)
     {
-        $cost_id = $req->cost_id;
-        $data = DailyBazarCost::where('id', $cost_id)->first();
-        $data_year = $data->year;
-        $data_month = $data->month;
-        $current_year = date('Y');
-        $months = ["January", "February", "March", "April", "May", "June", "July", "August", "September","October",	"November", "December"];
-        $current_month = $months[date('m')-1];
-        $name = $req->name;
-        $amount = $req->amount;
-        if(($data_year == $current_year) && ($data_month == $current_month))
-        {
-            $bazar_cost = DailyBazarCost::findOrFail($cost_id);
-            $bazar_cost->name =  $name;
-            $bazar_cost->amount =  $amount;
-            $bazar_cost->save(); 
-            return $bazar_cost ? 1 : 0;
-        }
-        return 0;
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999.99'],
+        ]);
+
+        $date = now('Asia/Dhaka')->toDateString();
+        $cost = DailyBazarCost::query()->where('date', $date)->first()
+            ?? new DailyBazarCost(['date' => $date]);
+        $this->fillDateParts($cost, $date);
+        $cost->fill([
+            'name' => $validated['name'],
+            'amount' => $validated['amount'],
+        ]);
+        $cost->deleted_at = null;
+        $cost->save();
+
+        return 1;
     }
-    
-    function DeleteDailyBazarCost(Request $req)
+
+    public function EditDailyBazarCost(Request $request)
     {
-        $cost_id = $req->cost_id;
-        $data = DailyBazarCost::where('id', $cost_id)->first();
-        $data_year = $data->year;
-        $data_month = $data->month;
-        $current_year = date('Y');
-        $months = ["January", "February", "March", "April", "May", "June", "July", "August", "September","October",	"November", "December"];
-        $current_month = $months[date('m')-1];
-        if(($data_year == $current_year) && ($data_month == $current_month))
-        {
-            $bazar_cost = DailyBazarCost::findOrFail($cost_id);
-            $bazar_cost->delete();
-            return $bazar_cost ? 1 : 0;
+        $validated = $request->validate([
+            'cost_id' => ['required', 'integer'],
+            'name' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999.99'],
+        ]);
+        $cost = DailyBazarCost::query()
+            ->whereNull('deleted_at')
+            ->whereKey($validated['cost_id'])
+            ->firstOrFail();
+        if (!$this->isCurrentMonth($cost->date)) {
+            return 0;
         }
-        return 0;
+
+        $cost->update([
+            'name' => $validated['name'],
+            'amount' => $validated['amount'],
+        ]);
+
+        return 1;
+    }
+
+    public function DeleteDailyBazarCost(Request $request)
+    {
+        $validated = $request->validate([
+            'cost_id' => ['required', 'integer'],
+        ]);
+        $cost = DailyBazarCost::query()
+            ->whereNull('deleted_at')
+            ->whereKey($validated['cost_id'])
+            ->firstOrFail();
+        if (!$this->isCurrentMonth($cost->date)) {
+            return 0;
+        }
+
+        $cost->deleted_at = now();
+        $cost->save();
+
+        return 1;
+    }
+
+    private function fillDateParts(DailyBazarCost $cost, string $date): void
+    {
+        $parsed = Carbon::createFromFormat('Y-m-d', $date, 'Asia/Dhaka');
+        $cost->fill([
+            'date' => $date,
+            'year' => (int) $parsed->format('Y'),
+            'month' => $parsed->format('F'),
+        ]);
+    }
+
+    private function isCurrentMonth(string $date): bool
+    {
+        return Carbon::createFromFormat('Y-m-d', $date, 'Asia/Dhaka')
+            ->isSameMonth(now('Asia/Dhaka'));
     }
 }

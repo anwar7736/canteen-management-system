@@ -92,9 +92,22 @@ async function proxyRequest(
   if (!isPublic && !isPlatformRoute && sessionToken?.role === 'platform_admin') {
     return NextResponse.json({ message: 'A tenant account is required.' }, { status: 403 });
   }
-  let tenantSlug = apiToken && !isPlatformRoute
-    ? (typeof sessionToken?.tenantSlug === 'string' ? sessionToken.tenantSlug : null)
-    : request.headers.get('x-tenant-slug');
+  const requestedTenantSlug = request.headers.get('x-tenant-slug');
+  const sessionTenantSlug = typeof sessionToken?.tenantSlug === 'string'
+    ? sessionToken.tenantSlug
+    : null;
+  let tenantSlug = isPlatformRoute
+    ? null
+    : sessionTenantSlug || requestedTenantSlug;
+  if (
+    !isPublic &&
+    !isPlatformRoute &&
+    sessionTenantSlug &&
+    requestedTenantSlug &&
+    requestedTenantSlug !== sessionTenantSlug
+  ) {
+    return NextResponse.json({ message: 'The session is limited to its tenant.' }, { status: 403 });
+  }
   if (
     !isPublic &&
     !isPlatformRoute &&

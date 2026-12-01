@@ -17,10 +17,17 @@ function apiPath(panel: Panel): string {
 }
 
 async function requestJson(path: string, method: string, body?: object) {
+  const tenantMatch = window.location.pathname.match(/^\/t\/([^/]+)/);
+  const tenantSlug = tenantMatch
+    ? decodeURIComponent(tenantMatch[1])
+    : window.localStorage.getItem('tenant_slug');
+  const tenantHeader = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: body
+      ? { 'Content-Type': 'application/json', ...tenantHeader }
+      : tenantHeader,
     body: body ? JSON.stringify(body) : undefined,
     cache: 'no-store',
   });

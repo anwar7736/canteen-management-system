@@ -12,6 +12,28 @@ class API {
 	static TwoFactorSetup = this.baseURL + "user/security/two-factor/setup";
 	static TwoFactorConfirm = this.baseURL + "user/security/two-factor/confirm";
 	static TwoFactorDisable = this.baseURL + "user/security/two-factor/disable";
+	static AssistantMessage = this.baseURL + "user/assistant/message";
+	static AssistantReport = this.baseURL + "user/assistant/report";
+	static AssistantPayments = this.baseURL + "user/assistant/payments";
+	static AssistantPaymentDiagnose = this.baseURL + "user/assistant/payment-diagnose";
+	static TenantAssistantMessage = this.baseURL + "tenant/assistant/message";
+	static TenantAssistantMembers = this.baseURL + "tenant/assistant/members";
+	static TenantAssistantMemberStatusDraft = this.baseURL + "tenant/assistant/members/status-drafts";
+	static TenantAssistantMealSettingsDraft = this.baseURL + "tenant/assistant/meal-settings/drafts";
+	static TenantAssistantDeliveryDraft = this.baseURL + "tenant/assistant/delivery/drafts";
+	static TenantAssistantReport = this.baseURL + "tenant/assistant/report";
+	static TenantAssistantPayments = this.baseURL + "tenant/assistant/payments";
+	static TenantAssistantPaymentDiagnose = this.baseURL + "tenant/assistant/payment-diagnose";
+	static TenantAssistantAnnouncementDraft = this.baseURL + "tenant/assistant/announcements/drafts";
+	static TenantAssistantPlatformNoticeDraft = this.baseURL + "tenant/assistant/platform-notices/drafts";
+	static TenantAssistantBazarCostDraft = this.baseURL + "tenant/assistant/bazar-costs/drafts";
+	static PlatformAssistantMessage = this.baseURL + "platform/assistant/message";
+	static PlatformNotifications = this.baseURL + "platform/notifications";
+	static PlatformNotificationRead = this.baseURL + "platform/notifications/";
+	static PlatformAssistantNoticeTenants = this.baseURL + "platform/assistant/notice-tenants";
+	static PlatformAssistantStatusTenants = this.baseURL + "platform/assistant/status-tenants";
+	static PlatformAssistantNoticeDraft = this.baseURL + "platform/assistant/notices/drafts";
+	static PlatformAssistantTenantStatusDraft = this.baseURL + "platform/assistant/tenant-status/drafts";
 	static Logout   = this.baseURL + "logout";
 	static GetUserProfile   = this.baseURL + "GetUserProfile";
 	static GetShopName   = this.baseURL + "GetPublicProfileInfo";
@@ -44,6 +66,7 @@ class API {
 	static GetAllMonthlyStatement  = this.baseURL + "GetAllMonthlyStatement/";
     static GetMealRate   = this.baseURL + "GetMealRate";
     static GetDeliveryConfig = this.baseURL + "delivery/config";
+    static GetDeliveryManagement = this.baseURL + "delivery/management";
 
 
 

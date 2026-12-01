@@ -11,6 +11,7 @@ import API from './../api/api';
 import {signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../../utils/sidebarScroll';
 import BrowserPushToggle from '../../components/BrowserPushToggle';
+import AssistantWidget from '../../components/AssistantWidget';
 
 const navigation = [
     {to: '/admin', label: 'Overview', icon: faHouse, end: true},
@@ -19,6 +20,7 @@ const navigation = [
     {to: '/admin/daily_meal_item', label: 'Meal menu', icon: faBookOpen},
     {to: '/admin/send_notification', label: 'Messages', icon: faEnvelope},
     {to: '/admin/support', label: 'Platform support', icon: faLifeRing},
+    {to: '/admin/faqs', label: 'FAQs', icon: faBookOpen},
     {to: '/admin/make_payment', label: 'Payments', icon: faCartShopping},
     {to: '/admin/order_daily_meal', label: 'Meal orders', icon: faChevronRight},
     {to: '/admin/delivery_management', label: 'Delivery management', icon: faTruck},
@@ -214,6 +216,7 @@ class SideBar extends Component {
                     </button>
                 </header>
                 <main className="admin-app-main">{this.props.children}</main>
+                <AssistantWidget panel="tenant-admin"/>
                 {redirectStatus && <Navigate to="/admin/login" replace/>}
             </Fragment>
         );

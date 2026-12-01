@@ -15,6 +15,7 @@ class api {
 	static EditMember   = this.baseURL + "edit_member";
 	static DeleteMember   = this.baseURL + "delete_member/";
 	static GetDailyMealItem   = this.baseURL + "GetDailyMealItem";
+	static TenantMealMenus = this.baseURL + "tenant/meal-menus";
 	static GetMealRate   = this.baseURL + "GetMealRate";
 	static ChangeMealRate   = this.baseURL + "ChangeMealRate";
 	static DayWiseMealItemById   = this.baseURL + "DayWiseMealItemById/";
@@ -65,6 +66,7 @@ class api {
 	static GetTenantSubscription = this.baseURL + "tenant/subscription";
 	static CheckoutSubscription = this.baseURL + "tenant/subscription/checkout";
 	static SupportConversations = this.baseURL + "tenant/support/conversations";
+	static TenantFaqs = this.baseURL + "tenant/faqs";
 
 }
 

@@ -4,6 +4,7 @@ namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use Illuminate\Support\Facades\DB;
 use Storage;
 class Kernel extends ConsoleKernel
 {
@@ -35,6 +36,16 @@ class Kernel extends ConsoleKernel
         $schedule->command('monthly:report')
                 ->timezone('Asia/Dhaka')
                 ->lastDayOfMonth('22:00');
+
+        $schedule->call(function (): void {
+            DB::table('assistant_action_audits')
+                ->whereIn('status', ['pending', 'expired'])
+                ->where('expires_at', '<=', now())
+                ->delete();
+        })->dailyAt('03:15')
+            ->timezone('Asia/Dhaka')
+            ->name('purge-expired-assistant-action-drafts')
+            ->withoutOverlapping();
 
     }
 

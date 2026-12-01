@@ -18,6 +18,7 @@ import Settings from '../pages/Settings';
 import Billing from '../pages/Billing';
 import DeliveryManagement from '../pages/DeliveryManagement';
 import SupportMessages from '../pages/SupportMessages';
+import FaqManagement from '../pages/FaqManagement';
 
 
 import NotFound from '../pages/NotFound';
@@ -37,6 +38,7 @@ function AdminRoutes() {
       <Route path="order_daily_meal" element={<OrderDailyMeal />} />
       <Route path="delivery_management" element={<DeliveryManagement />} />
       <Route path="support" element={<SupportMessages />} />
+      <Route path="faqs" element={<FaqManagement />} />
       <Route path="day_wise_meal_report" element={<DayWiseMeal />} />
       <Route path="make_payment" element={<Payment />} />
       <Route path="notification" element={<Notification />} />

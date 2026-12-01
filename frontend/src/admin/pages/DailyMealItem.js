@@ -1,14 +1,16 @@
 import React, {Component, Fragment} from 'react';
-import {Button, Card, Col, Container, Modal, Row} from "react-bootstrap";
+import {Button, Modal} from 'react-bootstrap';
 import cogoToast from '../../utils/cogoToast';
 import API from './../api/api';
 import {Navigate} from 'react-router-dom';
-import {Link} from "react-router-dom";
 import Axios from 'axios';
 import SideBar from '../components/SideBar';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import ResponsiveDataTable from '../../components/ResponsiveDataTable';
 import formatBanglaTime from '../../utils/formatBanglaTime';
+import confirmAction from '../../utils/confirmAction';
+
+const WEEK_DAYS = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
 
 class DailyMealItem extends React.Component{
 	state = {
@@ -25,9 +27,12 @@ class DailyMealItem extends React.Component{
 		meal_rate_id : '',
 		id : '',
 		showMeal : '',
+		itemAction: 'update',
 		lunch_item : '',
 		dinner_item : '',
 		item_id : '',
+		day : '',
+		deletingItemId: null,
 		redirectStatus : false,
 		errors : {},
 		formError : '',
@@ -44,17 +49,7 @@ class DailyMealItem extends React.Component{
             this.setState({redirectStatus: true});
         }
 
-		Axios.get(API.GetDailyMealItem)
-		.then(res=>{
-			if(res.status==200 && res.data!=0)
-			{
-				this.setState({data: res.data});
-			}
-
-		})
-		.catch(err=>{
-			this.setState({loadError: err?.response?.data?.message || 'Unable to load daily meal menus.'});
-		});
+		this.loadMenus();
 
 		Axios.get(API.GetMealRate)
 		.then(res=>{
@@ -70,10 +65,20 @@ class DailyMealItem extends React.Component{
 					meal_rate_id : res.data[0].id,
 				});
 			}
-
 		})
 		.catch(err=>{
 			this.setState({loadError: err?.response?.data?.message || 'Unable to load meal rates.'});
+		});
+	}
+
+	loadMenus=()=>{
+		this.setState({loadError: ''});
+		Axios.get(API.TenantMealMenus)
+		.then(res=>{
+			this.setState({data: Array.isArray(res.data) ? res.data : []});
+		})
+		.catch(err=>{
+			this.setState({loadError: err?.response?.data?.message || 'Unable to load daily meal menus.'});
 		});
 	}
 
@@ -122,23 +127,28 @@ class DailyMealItem extends React.Component{
 			})
 	}
 	onEditMealItem=()=>{
-		const {item_id, lunch_item, dinner_item} = this.state;
+		const {item_id, itemAction, day, lunch_item, dinner_item} = this.state;
 		const itemErrors = {};
+		if (!day.trim()) itemErrors.day = 'Choose a weekday.';
 		if (!lunch_item.trim()) itemErrors.lunch_item = 'Enter the lunch menu.';
 		if (!dinner_item.trim()) itemErrors.dinner_item = 'Enter the dinner menu.';
 		this.setState({itemErrors, itemFormError: ''});
 		if (Object.keys(itemErrors).length) return;
 			this.setState({submittingItem: true});
-			let mealItem = new FormData();
-			mealItem.append('item_id', item_id);
-			mealItem.append('lunch_item', lunch_item);
-			mealItem.append('dinner_item', dinner_item);
-			Axios.post(API.EditDayWiseMealItem, mealItem)
+			const mealItem = {
+				day: day.trim(),
+				lunch_item: lunch_item.trim(),
+				dinner_item: dinner_item.trim(),
+			};
+			const request = itemAction === 'create'
+				? Axios.post(API.TenantMealMenus, mealItem)
+				: Axios.put(`${API.TenantMealMenus}/${item_id}`, mealItem);
+			request
 			.then(res=>{
-				if(res.status==200 && res.data==1)
+				if(res.status===200 || res.status===201)
 				{
-					this.componentDidMount();
-					cogoToast.success('খাবারের মেন্যু পরিবর্তন করা হয়ে গেছে');
+					this.loadMenus();
+					cogoToast.success(itemAction === 'create' ? 'খাবারের মেন্যু যোগ করা হয়েছে' : 'খাবারের মেন্যু পরিবর্তন করা হয়েছে');
 					this.handleItemClose();
 				}
 				else {
@@ -163,30 +173,58 @@ class DailyMealItem extends React.Component{
         this.setState({show:true, errors: {}, formError: ''});
     }
 
-    handleItemOpen=(item_id)=>{
+    handleItemOpen=(item)=>{
         this.setState({
 			showMeal:true,
-			item_id,
-			day: '',
+			itemAction: 'update',
+			item_id: item.id,
+			day: item.day,
+			lunch_item: item.lunch_item,
+			dinner_item: item.dinner_item,
+			itemErrors: {},
+			itemFormError: '',
+		});
+    }
+
+	openCreateMenu=()=>{
+		const {data} = this.state;
+		const availableDays = WEEK_DAYS.filter((weekday) => (
+			!data.some((item) => item.day.trim().toLowerCase() === weekday.toLowerCase())
+		));
+		this.setState({
+			showMeal: true,
+			itemAction: 'create',
+			item_id: '',
+			day: availableDays[0] || '',
 			lunch_item: '',
 			dinner_item: '',
 			itemErrors: {},
 			itemFormError: '',
 		});
-        Axios.get(API.DayWiseMealItemById + item_id)
-        .then(res=>{
-	this.setState({
-		day : res.data[0].day,
-		lunch_item : res.data[0].lunch_item,
-		dinner_item : res.data[0].dinner_item,
-	});
-        }).catch(err=>{
-			this.setState({itemFormError: err?.response?.data?.message || 'Unable to load this meal menu.'});
-        })
-    }
+	}
+
+	handleDeleteItem=async(item)=>{
+		const confirmed = await confirmAction({
+			title: 'Delete meal menu?',
+			text: `The ${item.day} menu will be removed from this workspace.`,
+			confirmButtonText: 'Delete menu',
+		});
+		if (!confirmed) return;
+
+		this.setState({deletingItemId: item.id, itemFormError: ''});
+		Axios.delete(`${API.TenantMealMenus}/${item.id}`)
+		.then(()=>{
+			this.loadMenus();
+			cogoToast.success('খাবারের মেন্যু মুছে ফেলা হয়েছে');
+		})
+		.catch((err)=>{
+			cogoToast.error(err?.response?.data?.message || 'The meal menu could not be deleted.');
+		})
+		.finally(()=>this.setState({deletingItemId: null}));
+	}
 
     handleItemClose=()=>{
-        this.setState({showMeal:false, itemErrors: {}, itemFormError: '', submittingItem: false});
+        this.setState({showMeal:false, itemErrors: {}, itemFormError: '', submittingItem: false, item_id: ''});
     }
 
    RedirectToLogin=()=>{
@@ -199,7 +237,10 @@ class DailyMealItem extends React.Component{
     }
 
  render(){
-	const {data,btnText,show,lunch_expiry_time,dinner_expiry_time,lunch_rate, lunch_rate_bangla, dinner_rate, dinner_rate_bangla,showMeal, lunch_item, dinner_item, day, loadError} = this.state;
+	const {data,btnText,show,lunch_expiry_time,dinner_expiry_time,lunch_rate, lunch_rate_bangla, dinner_rate, dinner_rate_bangla,showMeal, lunch_item, dinner_item, day, loadError, itemAction, submittingItem, itemErrors, itemFormError, deletingItemId} = this.state;
+	const availableDays = WEEK_DAYS.filter((weekday) => (
+		!data.some((item) => item.day.trim().toLowerCase() === weekday.toLowerCase())
+	));
 	const menuColumns = [
 		{name: 'সিরিয়াল', selector: row => row.serial, sortable: true},
 		{name: 'বার', selector: row => row.day, sortable: true},
@@ -209,7 +250,19 @@ class DailyMealItem extends React.Component{
 			name: 'একশন',
 			selector: row => row.id,
 			sortable: false,
-			cell: row => <button onClick={()=>this.handleItemOpen(row.id)} className="btn btn-success btn-sm">পরিবর্তন</button>,
+			cell: row => (
+				<div className="flex gap-2">
+					<button type="button" onClick={()=>this.handleItemOpen(row)} className="btn btn-success btn-sm">পরিবর্তন</button>
+					<button
+						type="button"
+						onClick={()=>this.handleDeleteItem(row)}
+						disabled={deletingItemId === row.id}
+						className="btn btn-danger btn-sm"
+					>
+						{deletingItemId === row.id ? 'মুছছে…' : 'মুছুন'}
+					</button>
+				</div>
+			),
 			exportable: false,
 		},
 	];
@@ -227,6 +280,19 @@ class DailyMealItem extends React.Component{
 						<button className="btn btn-info btn-sm" onClick={this.handleOpen}>মিল রেট পরিবর্তন করুন</button>
 					</center>
 					<h4 className="text-center text-danger mt-4">প্রতিদিনের খাবারের মেন্যুসমূহ নিচে দেওয়া হলঃ-</h4><br/>
+					<div className="mb-3 flex justify-end">
+						<button
+							type="button"
+							onClick={this.openCreateMenu}
+							disabled={availableDays.length === 0}
+							className="btn btn-primary btn-sm"
+						>
+							মেন্যু যোগ করুন
+						</button>
+					</div>
+					{availableDays.length === 0 && (
+						<p className="text-end text-muted">সপ্তাহের সব দিনের মেন্যু তালিকায় আছে।</p>
+					)}
 					<div className="w-100">
 						<ResponsiveDataTable columns={menuColumns} data={menuRows} keyField="id" paginationPerPage={7} />
 					</div>
@@ -268,26 +334,36 @@ class DailyMealItem extends React.Component{
             </Modal>
             <Modal centered scrollable={true} animation={false} className="animated zoomIn" show={showMeal} onHide={this.handleItemClose} backdrop="static">
                     <Modal.Header>
-                        <strong><p className="text-danger">প্রতিদিনের খাবারের মেন্যু পরিবর্তন করুন</p></strong>
+                        <strong><p className="text-danger">{itemAction === 'create' ? 'নতুন খাবারের মেন্যু যোগ করুন' : 'প্রতিদিনের খাবারের মেন্যু পরিবর্তন করুন'}</p></strong>
                     </Modal.Header>
                     <Modal.Body>
                         <label className="form-label"><b>বারের নামঃ</b></label>
-                        <input value={day} disabled className="form-control form-control-sm" type="text"/> <br/>
+						{itemAction === 'create' ? (
+							<select
+								value={day}
+								onChange={(e)=>this.setState({day:e.target.value, itemErrors:{...this.state.itemErrors,day:''}, itemFormError:''})}
+								className={`form-control form-control-sm ${itemErrors.day ? 'is-invalid':''}`}
+							>
+								{availableDays.map((weekday)=><option key={weekday} value={weekday}>{weekday}</option>)}
+							</select>
+						) : <input value={day} disabled className="form-control form-control-sm" type="text"/>}
+						{itemErrors.day && <p className="field-error" role="alert">{itemErrors.day}</p>}
+						<br/>
                         <label className="form-label"><b>দুপুরের খাবারের মেন্যুসমূহঃ</b></label>
-                        <textarea value={lunch_item} onChange={(e)=>this.setState({lunch_item:e.target.value, itemErrors:{...this.state.itemErrors,lunch_item:''}, itemFormError:''})} className={`form-control form-control-sm ${this.state.itemErrors.lunch_item ? 'is-invalid':''}`}/><br/>
-                        {this.state.itemErrors.lunch_item && <p className="field-error" role="alert">{this.state.itemErrors.lunch_item}</p>}
+                        <textarea value={lunch_item} onChange={(e)=>this.setState({lunch_item:e.target.value, itemErrors:{...this.state.itemErrors,lunch_item:''}, itemFormError:''})} className={`form-control form-control-sm ${itemErrors.lunch_item ? 'is-invalid':''}`}/><br/>
+                        {itemErrors.lunch_item && <p className="field-error" role="alert">{itemErrors.lunch_item}</p>}
                          <label className="form-label"><b>রাতের খাবারের মেন্যুসমূহঃ</b></label>
-                        <textarea value={dinner_item} onChange={(e)=>this.setState({dinner_item:e.target.value, itemErrors:{...this.state.itemErrors,dinner_item:''}, itemFormError:''})} className={`form-control form-control-sm ${this.state.itemErrors.dinner_item ? 'is-invalid':''}`}/><br/>
-                        {this.state.itemErrors.dinner_item && <p className="field-error" role="alert">{this.state.itemErrors.dinner_item}</p>}
-                        {this.state.itemFormError && <p className="field-error" role="alert">{this.state.itemFormError}</p>}
+                        <textarea value={dinner_item} onChange={(e)=>this.setState({dinner_item:e.target.value, itemErrors:{...this.state.itemErrors,dinner_item:''}, itemFormError:''})} className={`form-control form-control-sm ${itemErrors.dinner_item ? 'is-invalid':''}`}/><br/>
+                        {itemErrors.dinner_item && <p className="field-error" role="alert">{itemErrors.dinner_item}</p>}
+                        {itemFormError && <p className="field-error" role="alert">{itemFormError}</p>}
 
                     </Modal.Body>
                     <Modal.Footer>
                         <Button className="btn-sm btn-danger" onClick={this.handleItemClose}>
-                            Close
+                            বাতিল
                         </Button>
-                        <button  className="btn btn-sm btn-success"  onClick={this.onEditMealItem}>
-                            {btnText}
+                        <button type="button" className="btn btn-sm btn-success" onClick={this.onEditMealItem} disabled={submittingItem}>
+                            {submittingItem ? 'সংরক্ষণ হচ্ছে…' : itemAction === 'create' ? 'যোগ করুন' : 'পরিবর্তন সংরক্ষণ'}
                         </button>
                     </Modal.Footer>
             </Modal>

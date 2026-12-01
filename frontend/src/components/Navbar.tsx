@@ -10,6 +10,7 @@ import API from '../api/API';
 import {signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../utils/sidebarScroll';
 import BrowserPushToggle from './BrowserPushToggle';
+import AssistantWidget from './AssistantWidget';
 
 const primaryLinks = [
     {to: '/', label: 'Dashboard', icon: faHouse, end: true},
@@ -237,6 +238,7 @@ function NavigationBar() {
                     </div>
                 </header>
             )}
+            {showNavigation && <AssistantWidget />}
         </div>
     );
 }

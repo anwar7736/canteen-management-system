@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Tenant;
+use App\Models\User;
+use App\Tenancy\TenantScope;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class PlatformNoticeDeliveryService
+{
+    public function send(User $author, array $tenantIds, string $title, string $body): array
+    {
+        $tenants = Tenant::query()
+            ->whereIn('id', $tenantIds)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get(['id', 'name']);
+        if ($tenants->count() !== count($tenantIds)) {
+            throw ValidationException::withMessages([
+                'tenant_ids' => ['One or more selected workspaces are no longer active. Review the audience and try again.'],
+            ]);
+        }
+
+        $adminsByTenant = User::withoutGlobalScope(TenantScope::class)
+            ->whereIn('tenant_id', $tenantIds)
+            ->where('role', 'admin')
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get(['id', 'tenant_id'])
+            ->groupBy('tenant_id');
+
+        foreach ($tenants as $tenant) {
+            if (($adminsByTenant->get($tenant->getKey()) ?? collect())->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'tenant_ids' => ['A selected workspace no longer has an active administrator. Review the audience and try again.'],
+                ]);
+            }
+        }
+
+        $createdAt = now('Asia/Dhaka');
+        $notificationIds = [];
+        $recipientCount = 0;
+        foreach ($tenants as $tenant) {
+            $admins = $adminsByTenant->get($tenant->getKey());
+            $notificationId = DB::table('notifications')->insertGetId([
+                'tenant_id' => $tenant->getKey(),
+                'author_id' => $author->getKey(),
+                'author_name' => $author->name,
+                'msg_title' => mb_substr($title, 0, 255),
+                'msg_body' => $body,
+                'create_date' => $createdAt->toDateString(),
+                'create_time' => $createdAt->format('H:i:s'),
+            ]);
+            $notificationIds[] = $notificationId;
+            $recipientCount += $admins->count();
+
+            foreach ($admins->chunk(500) as $adminChunk) {
+                DB::table('notification_details')->insert(
+                    $adminChunk->map(fn (User $admin) => [
+                        'tenant_id' => $tenant->getKey(),
+                        'notification_id' => $notificationId,
+                        'user_id' => $admin->getKey(),
+                        'status' => 'Latest',
+                        'create_date' => $createdAt->toDateString(),
+                        'create_time' => $createdAt->format('H:i:s'),
+                    ])->all()
+                );
+            }
+        }
+
+        DB::afterCommit(function () use ($notificationIds, $title, $body) {
+            foreach ($notificationIds as $notificationId) {
+                app(BrowserPushNotificationService::class)->sendToNotificationRecipients(
+                    $notificationId,
+                    ['title' => $title, 'body' => $body, 'url' => '/admin/notification']
+                );
+            }
+        });
+
+        return [
+            'tenant_count' => $tenants->count(),
+            'recipient_count' => $recipientCount,
+        ];
+    }
+}

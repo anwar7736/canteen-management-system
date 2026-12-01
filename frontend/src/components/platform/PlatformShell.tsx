@@ -7,6 +7,7 @@ import { signOut } from 'next-auth/react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faBars,
+  faBell,
   faBuilding,
   faCreditCard,
   faLifeRing,
@@ -16,12 +17,14 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { rememberSidebarScroll, restoreSidebarScroll } from '../../utils/sidebarScroll';
 import BrowserPushToggle from '../BrowserPushToggle';
+import AssistantWidget from '../AssistantWidget';
 
 const navigation = [
   { href: '/platform', label: 'Overview', icon: faHouse },
   { href: '/platform#canteens', label: 'Canteens', icon: faBuilding },
   { href: '/platform#plans', label: 'Plans', icon: faLayerGroup },
   { href: '/platform/payments', label: 'Payments', icon: faCreditCard },
+  { href: '/platform/notifications', label: 'Notifications', icon: faBell },
   { href: '/platform/support', label: 'Support inbox', icon: faLifeRing },
 ];
 
@@ -43,7 +46,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
   }, []);
 
   function isActive(href: string) {
-    if (href === '/platform/payments' || href === '/platform/support') return pathname === href;
+    if (href === '/platform/payments' || href === '/platform/notifications' || href === '/platform/support') return pathname === href;
     if (href === '/platform') return pathname === href && !hash;
     return pathname === '/platform' && hash === href.slice('/platform'.length);
   }
@@ -120,6 +123,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="admin-app-main">{children}</main>
+      <AssistantWidget panel="platform-admin"/>
     </>
   );
 }

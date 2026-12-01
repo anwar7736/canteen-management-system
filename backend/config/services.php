@@ -28,6 +28,11 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    'n8n_assistant' => [
+        'webhook_url' => env('N8N_ASSISTANT_WEBHOOK_URL'),
+        'webhook_token' => env('N8N_ASSISTANT_WEBHOOK_TOKEN'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
