@@ -334,6 +334,11 @@ class ApiAuthTest extends TestCase
             ->assertCreated();
         $conversationId = $createResponse->json('id');
         $this->assertNotEmpty($conversationId);
+        $this->withToken($adminToken)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/tenant/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.latest_message.body', 'A payment remains pending after checkout.');
 
         Sanctum::actingAs($platformAdmin, ['platform_admin']);
         $platformInboxResponse = $this
@@ -341,7 +346,8 @@ class ApiAuthTest extends TestCase
         $this->assertSame(200, $platformInboxResponse->status(), $platformInboxResponse->getContent());
         $platformInboxResponse
             ->assertJsonPath('data.0.tenant.slug', $tenant->slug)
-            ->assertJsonPath('data.0.subject', 'Payment callback issue');
+            ->assertJsonPath('data.0.subject', 'Payment callback issue')
+            ->assertJsonPath('data.0.latest_message.body', 'A payment remains pending after checkout.');
         $this
             ->postJson('/api/platform/support/conversations/'.$conversationId.'/messages', [
                 'body' => 'We are checking the payment gateway callback.',

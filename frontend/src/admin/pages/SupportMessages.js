@@ -1,10 +1,13 @@
 import React, {Component, useEffect} from 'react';
 import Axios from 'axios';
+import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
+import {faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus} from '@fortawesome/free-solid-svg-icons';
 import SideBar from '../components/SideBar';
 import API from '../api/api';
 import {getFormError} from '../../utils/formValidation';
 import {useSupportRealtime} from '../../lib/support-realtime';
 import TypingIndicator from '../../components/TypingIndicator';
+import {formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview} from '../../lib/support-chat-ui';
 
 function SupportRealtimeListener({channels, onMessage, onTyping, onStatus}) {
     const status = useSupportRealtime(channels, onMessage, onTyping);
@@ -28,11 +31,13 @@ class SupportMessages extends Component {
         fieldErrors: {},
         typingByConversation: {},
         realtimeStatus: 'disabled',
+        search: '',
     };
     typingTimers = new Map();
     typingIdleTimer = null;
     lastTypingSentAt = 0;
     typingConversationId = null;
+    messagesEndRef = React.createRef();
 
     componentDidMount() {
         this.loadConversations();
@@ -42,6 +47,15 @@ class SupportMessages extends Component {
         this.stopTyping();
         this.typingTimers.forEach((timer) => clearTimeout(timer));
         this.typingTimers.clear();
+    }
+
+    componentDidUpdate(previousProps, previousState) {
+        if (
+            previousState.activeConversation?.id !== this.state.activeConversation?.id
+            || previousState.activeConversation?.messages?.length !== this.state.activeConversation?.messages?.length
+        ) {
+            this.messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
+        }
     }
 
     handleRealtimeMessage = (event) => {
@@ -209,11 +223,28 @@ class SupportMessages extends Component {
         const {
             conversations, activeConversation, selectedId, subject, firstMessage, reply,
             loadingList, loadingConversation, saving, composing, error, fieldErrors,
-            typingByConversation,
+            typingByConversation, realtimeStatus, search,
         } = this.state;
         const conversationIds = new Set(conversations.map((conversation) => conversation.id));
         if (selectedId !== null) conversationIds.add(selectedId);
         const realtimeChannels = [...conversationIds].map((id) => `support-conversations.${id}`);
+        const query = search.trim().toLocaleLowerCase();
+        const filteredConversations = conversations.filter((conversation) => (
+            `${conversation.subject} ${conversation.latest_message?.body || ''}`.toLocaleLowerCase().includes(query)
+        ));
+        const statusLabel = {
+            disabled: 'Realtime is off — messages still save normally.',
+            connecting: 'Connecting…',
+            connected: 'Live',
+            disconnected: 'Reconnecting…',
+            error: 'Live connection failed. Messages still save normally.',
+        }[realtimeStatus];
+        const statusClass = realtimeStatus === 'connected'
+            ? 'is-live'
+            : realtimeStatus === 'error'
+                ? 'is-error'
+                : '';
+        const messages = activeConversation?.messages || [];
 
         return (
             <SideBar title="Platform support">
@@ -223,157 +254,284 @@ class SupportMessages extends Component {
                     onTyping={this.handleRealtimeTyping}
                     onStatus={this.setRealtimeStatus}
                 />
-                <section className="container-fluid py-4">
-                    <div className="mb-4">
-                        <h1 className="h3">Contact platform support</h1>
-                        <p className="text-muted mb-0">Start a conversation with the platform team or continue a previous one.</p>
-                    </div>
-                    {error && <p className="field-error" role="alert">{error}</p>}
-                    <div className="row g-3">
-                        <aside className="col-lg-4">
-                            <div className="card h-100">
-                                <div className="card-header d-flex align-items-center justify-content-between gap-2">
-                                    <strong>Your conversations</strong>
-                                    <button type="button" className="btn btn-sm btn-success" onClick={this.startConversation}>
-                                        New message
-                                    </button>
+                <section className="support-chat-page">
+                    <header className="support-chat-heading">
+                        <div className="support-chat-heading-copy">
+                            <span className="support-chat-heading-mark" aria-hidden="true">
+                                <FontAwesomeIcon icon={faComments} />
+                            </span>
+                            <div>
+                                <p className="support-chat-eyebrow">Platform support</p>
+                                <h1 className="support-chat-title">Contact platform support</h1>
+                                <p className="support-chat-description">
+                                    Start a conversation with the platform team or continue a previous one.
+                                </p>
+                            </div>
+                        </div>
+                        <span className={`support-chat-status ${statusClass}`} role="status">
+                            <span className="support-chat-status-dot" />
+                            {statusLabel}
+                        </span>
+                    </header>
+                    {error && <p className="support-chat-alert" role="alert">{error}</p>}
+
+                    <div className="support-messenger">
+                        <aside className={`support-messenger-sidebar ${selectedId !== null || composing ? 'is-mobile-hidden' : ''}`}>
+                            <div className="support-messenger-sidebar-head">
+                                <div>
+                                    <h2 className="support-messenger-sidebar-title">Your conversations</h2>
+                                    <p className="support-messenger-sidebar-subtitle">
+                                        {loadingList ? 'Loading your inbox…' : `${conversations.length} conversation${conversations.length === 1 ? '' : 's'}`}
+                                    </p>
                                 </div>
-                                <div className="list-group list-group-flush">
-                                    {loadingList ? <p className="p-3 mb-0 text-muted">Loading conversations…</p> : (
-                                        conversations.map((conversation) => (
-                                            <button
-                                                type="button"
-                                                key={conversation.id}
-                                                onClick={() => this.openConversation(conversation.id)}
-                                                className={`list-group-item list-group-item-action ${selectedId === conversation.id ? 'active' : ''}`}
-                                            >
-                                                <span className="d-block fw-semibold">{conversation.subject}</span>
-                                                <small>{conversation.messages_count} message(s) · {conversation.status}</small>
+                                <button
+                                    type="button"
+                                    className="support-messenger-new"
+                                    onClick={this.startConversation}
+                                    aria-label="Start a new support conversation"
+                                    title="Start a new support conversation"
+                                >
+                                    <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+                                </button>
+                            </div>
+                            <div className="support-messenger-search-wrap">
+                                <label className="support-messenger-search">
+                                    <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                                    <input
+                                        type="search"
+                                        value={search}
+                                        onChange={(event) => this.setState({search: event.target.value})}
+                                        placeholder="Search conversations"
+                                        aria-label="Search conversations"
+                                    />
+                                </label>
+                            </div>
+                            <div className="support-messenger-list">
+                                {loadingList ? (
+                                    <p className="support-messenger-list-empty">Loading conversations…</p>
+                                ) : filteredConversations.length > 0 ? (
+                                    filteredConversations.map((conversation) => (
+                                        <button
+                                            type="button"
+                                            key={conversation.id}
+                                            onClick={() => this.openConversation(conversation.id)}
+                                            className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''}`}
+                                        >
+                                            <span className="support-messenger-avatar is-platform">
+                                                {getChatInitials('Platform support')}
+                                            </span>
+                                            <span className="support-messenger-item-copy">
+                                                <span className="support-messenger-item-top">
+                                                    <span className="support-messenger-item-title">{conversation.subject}</span>
+                                                    <time className="support-messenger-item-time">
+                                                        {formatChatTime(conversation.latest_message?.created_at)}
+                                                    </time>
+                                                </span>
+                                                <span className="support-messenger-item-preview">
+                                                    {getChatPreview(conversation.latest_message, 'admin')}
+                                                </span>
+                                                <span className="support-messenger-item-meta">
+                                                    Platform support
+                                                    <span aria-hidden="true">·</span>
+                                                    {conversation.messages_count || 0} messages
+                                                </span>
                                                 {typingByConversation[conversation.id] && (
                                                     <TypingIndicator
                                                         label="Platform support is typing"
                                                         className="mt-1 text-xs text-success"
                                                     />
                                                 )}
-                                            </button>
-                                        ))
-                                    )}
-                                    {!loadingList && conversations.length === 0 && (
-                                        <p className="p-3 mb-0 text-muted">No support conversations yet.</p>
-                                    )}
-                                </div>
-                            </div>
-                        </aside>
-                        <div className="col-lg-8">
-                            <div className="card h-100">
-                                {composing ? (
-                                    <form noValidate onSubmit={this.createConversation}>
-                                        <div className="card-header fw-semibold">New support conversation</div>
-                                        <div className="card-body">
-                                            <label className="form-label" htmlFor="support-subject">Subject</label>
-                                            <input
-                                                id="support-subject"
-                                                className={`form-control mb-1 ${fieldErrors.subject ? 'is-invalid' : ''}`}
-                                                maxLength={255}
-                                                value={subject}
-                                                onChange={(event) => this.setState({
-                                                    subject: event.target.value,
-                                                    error: '',
-                                                    fieldErrors: {...this.state.fieldErrors, subject: ''},
-                                                })}
-                                                aria-invalid={Boolean(fieldErrors.subject)}
-                                                aria-describedby={fieldErrors.subject ? 'support-subject-error' : undefined}
-                                                required
-                                            />
-                                            {fieldErrors.subject && <p id="support-subject-error" className="field-error" role="alert">{fieldErrors.subject}</p>}
-                                            <label className="form-label" htmlFor="support-first-message">Message</label>
-                                            <textarea
-                                                id="support-first-message"
-                                                className={`form-control ${fieldErrors.firstMessage ? 'is-invalid' : ''}`}
-                                                rows={6}
-                                                maxLength={20000}
-                                                value={firstMessage}
-                                                onChange={(event) => this.setState({
-                                                    firstMessage: event.target.value,
-                                                    error: '',
-                                                    fieldErrors: {...this.state.fieldErrors, firstMessage: ''},
-                                                })}
-                                                aria-invalid={Boolean(fieldErrors.firstMessage)}
-                                                aria-describedby={fieldErrors.firstMessage ? 'support-first-message-error' : undefined}
-                                                required
-                                            />
-                                            {fieldErrors.firstMessage && <p id="support-first-message-error" className="field-error" role="alert">{fieldErrors.firstMessage}</p>}
-                                        </div>
-                                        <div className="card-footer text-end">
-                                            <button className="btn btn-success" type="submit" disabled={saving}>
-                                                {saving ? 'Sending…' : 'Send to platform support'}
-                                            </button>
-                                        </div>
-                                    </form>
-                                ) : loadingConversation ? (
-                                    <p className="card-body text-muted">Loading conversation…</p>
-                                ) : activeConversation ? (
-                                    <>
-                                        <div className="card-header">
-                                            <strong>{activeConversation.subject}</strong>
-                                            <span className="ms-2 badge text-bg-secondary">{activeConversation.status}</span>
-                                            {typingByConversation[activeConversation.id] && (
-                                                <div className="mt-1">
-                                                    <TypingIndicator
-                                                        label="Platform support is typing"
-                                                        className="text-xs text-success"
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="card-body d-flex flex-column gap-3" style={{maxHeight: '55vh', overflowY: 'auto'}}>
-                                            {(activeConversation.messages || []).map((message) => (
-                                                <article key={message.id} className="rounded border p-3">
-                                                    <div className="d-flex justify-content-between gap-2 mb-2">
-                                                        <strong>{message.author_role === 'platform_admin' ? 'Platform support' : 'Canteen admin'}</strong>
-                                                        <small className="text-muted">{message.created_at}</small>
-                                                    </div>
-                                                    <p className="mb-0" style={{whiteSpace: 'pre-wrap'}}>{message.body}</p>
-                                                </article>
-                                            ))}
-                                        </div>
-                                        <form noValidate onSubmit={this.sendReply}>
-                                            <div className="card-body border-top">
-                                                <label className="form-label" htmlFor="support-reply">Reply</label>
-                                                <textarea
-                                                    id="support-reply"
-                                                    className={`form-control ${fieldErrors.reply ? 'is-invalid' : ''}`}
-                                                    rows={3}
-                                                    maxLength={20000}
-                                                    value={reply}
-                                                    onChange={(event) => {
-                                                        const value = event.target.value;
-                                                        this.setState({
-                                                            reply: value,
-                                                            error: '',
-                                                            fieldErrors: {...this.state.fieldErrors, reply: ''},
-                                                        }, () => value.trim() ? this.markTyping() : this.stopTyping());
-                                                    }}
-                                                    aria-invalid={Boolean(fieldErrors.reply)}
-                                                    aria-describedby={fieldErrors.reply ? 'support-reply-error' : undefined}
-                                                    required
-                                                />
-                                                {fieldErrors.reply && <p id="support-reply-error" className="field-error" role="alert">{fieldErrors.reply}</p>}
-                                            </div>
-                                            <div className="card-footer text-end">
-                                                <button className="btn btn-success" type="submit" disabled={saving}>
-                                                    {saving ? 'Sending…' : 'Send reply'}
-                                                </button>
-                                            </div>
-                                        </form>
-                                    </>
+                                            </span>
+                                        </button>
+                                    ))
                                 ) : (
-                                    <div className="card-body d-flex align-items-center justify-content-center text-muted">
-                                        Select a conversation or start a new message.
+                                    <div className="support-messenger-list-empty">
+                                        {query ? 'No conversations match your search.' : 'No support conversations yet.'}
                                     </div>
                                 )}
                             </div>
-                        </div>
+                        </aside>
+
+                        <section className={`support-messenger-main ${selectedId === null && !composing ? 'is-mobile-hidden' : ''}`}>
+                            {composing ? (
+                                <>
+                                    <header className="support-messenger-main-head">
+                                        <button
+                                            type="button"
+                                            className="support-messenger-back"
+                                            onClick={() => this.setState({composing: false})}
+                                            aria-label="Back to conversations"
+                                        >
+                                            <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+                                        </button>
+                                        <span className="support-messenger-avatar is-platform">
+                                            {getChatInitials('Platform support')}
+                                        </span>
+                                        <div>
+                                            <h2 className="support-messenger-main-title">New message</h2>
+                                            <p className="support-messenger-main-subtitle">Platform support team</p>
+                                        </div>
+                                    </header>
+                                    <form noValidate onSubmit={this.createConversation} className="support-messenger-form">
+                                        <div className="support-messenger-form-card">
+                                            <h3>Start a support conversation</h3>
+                                            <p>Describe what you need help with. The platform team will reply here.</p>
+                                            <label className="support-messenger-field" htmlFor="support-subject">
+                                                Subject
+                                                <input
+                                                    id="support-subject"
+                                                    maxLength={255}
+                                                    value={subject}
+                                                    onChange={(event) => this.setState({
+                                                        subject: event.target.value,
+                                                        error: '',
+                                                        fieldErrors: {...this.state.fieldErrors, subject: ''},
+                                                    })}
+                                                    aria-invalid={Boolean(fieldErrors.subject)}
+                                                    aria-describedby={fieldErrors.subject ? 'support-subject-error' : undefined}
+                                                    required
+                                                />
+                                                {fieldErrors.subject && <span id="support-subject-error" className="field-error" role="alert">{fieldErrors.subject}</span>}
+                                            </label>
+                                            <label className="support-messenger-field" htmlFor="support-first-message">
+                                                Message
+                                                <textarea
+                                                    id="support-first-message"
+                                                    rows={5}
+                                                    maxLength={20000}
+                                                    value={firstMessage}
+                                                    onChange={(event) => this.setState({
+                                                        firstMessage: event.target.value,
+                                                        error: '',
+                                                        fieldErrors: {...this.state.fieldErrors, firstMessage: ''},
+                                                    })}
+                                                    aria-invalid={Boolean(fieldErrors.firstMessage)}
+                                                    aria-describedby={fieldErrors.firstMessage ? 'support-first-message-error' : undefined}
+                                                    required
+                                                />
+                                                {fieldErrors.firstMessage && <span id="support-first-message-error" className="field-error" role="alert">{fieldErrors.firstMessage}</span>}
+                                            </label>
+                                            <div className="support-messenger-form-actions">
+                                                <button type="submit" disabled={saving} className="support-messenger-send support-messenger-send-label">
+                                                    <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
+                                                    {saving ? 'Sending…' : 'Send to support'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </>
+                            ) : loadingConversation ? (
+                                <div className="support-messenger-empty">
+                                    <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                                    <h3>Loading conversation</h3>
+                                    <p>Your message history will appear here in a moment.</p>
+                                </div>
+                            ) : activeConversation ? (
+                                <>
+                                    <header className="support-messenger-main-head">
+                                        <button
+                                            type="button"
+                                            className="support-messenger-back"
+                                            onClick={() => this.setState({activeConversation: null, selectedId: null})}
+                                            aria-label="Back to conversations"
+                                        >
+                                            <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+                                        </button>
+                                        <span className="support-messenger-avatar is-platform">
+                                            {getChatInitials('Platform support')}
+                                        </span>
+                                        <div className="min-w-0">
+                                            <h2 className="support-messenger-main-title">{activeConversation.subject}</h2>
+                                            <p className="support-messenger-main-subtitle">
+                                                Platform support
+                                                {typingByConversation[activeConversation.id] && ' · typing…'}
+                                            </p>
+                                        </div>
+                                        <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
+                                            {activeConversation.status}
+                                        </span>
+                                    </header>
+                                    <div className="support-messenger-thread">
+                                        {messages.length === 0 ? (
+                                            <div className="support-messenger-empty">
+                                                <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                                                <h3>No messages yet</h3>
+                                                <p>Send the first message and the platform team will reply in this thread.</p>
+                                            </div>
+                                        ) : messages.map((message, index) => {
+                                            const mine = message.author_role === 'admin';
+                                            const previousMessage = messages[index - 1];
+                                            const showDay = !previousMessage
+                                                || new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString();
+                                            const author = mine ? 'You' : message.author?.name || 'Platform support';
+
+                                            return (
+                                                <React.Fragment key={message.id}>
+                                                    {showDay && <span className="support-messenger-day">{formatMessageDay(message.created_at)}</span>}
+                                                    <div className={`support-messenger-row ${mine ? 'is-mine' : ''}`}>
+                                                        <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
+                                                            <span className="support-messenger-bubble-author">{author}</span>
+                                                            <p className="support-messenger-bubble-text">{message.body}</p>
+                                                            <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                                                        </article>
+                                                    </div>
+                                                </React.Fragment>
+                                            );
+                                        })}
+                                        <div ref={this.messagesEndRef} />
+                                    </div>
+                                    {typingByConversation[activeConversation.id] && (
+                                        <div className="support-chat-typing">Platform support is typing…</div>
+                                    )}
+                                    {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}
+                                    <form noValidate onSubmit={this.sendReply} className="support-messenger-composer">
+                                        <label className="support-messenger-input-wrap">
+                                            <textarea
+                                                value={reply}
+                                                onChange={(event) => {
+                                                    const value = event.target.value;
+                                                    this.setState({
+                                                        reply: value,
+                                                        error: '',
+                                                        fieldErrors: {...this.state.fieldErrors, reply: ''},
+                                                    }, () => value.trim() ? this.markTyping() : this.stopTyping());
+                                                }}
+                                                onKeyDown={(event) => {
+                                                    if (event.key === 'Enter' && !event.shiftKey) {
+                                                        event.preventDefault();
+                                                        event.currentTarget.form?.requestSubmit();
+                                                    }
+                                                }}
+                                                rows={1}
+                                                maxLength={20000}
+                                                aria-label="Write a message"
+                                                aria-invalid={Boolean(fieldErrors.reply)}
+                                                aria-describedby={fieldErrors.reply ? 'support-reply-error' : undefined}
+                                                placeholder="Write a message…"
+                                                required
+                                                className="support-messenger-input"
+                                            />
+                                        </label>
+                                        <button type="submit" disabled={saving || !reply.trim()} className="support-messenger-send" aria-label="Send reply" title="Send reply">
+                                            <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
+                                        </button>
+                                    </form>
+                                    <div className="support-messenger-hint">Enter to send · Shift + Enter for a new line</div>
+                                </>
+                            ) : (
+                                <div className="support-messenger-empty">
+                                    <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                                    <h3>Your support conversations</h3>
+                                    <p>Select a conversation to see your full message history, or start a new message to contact the platform team.</p>
+                                    {conversations.length === 0 && (
+                                        <button type="button" className="support-messenger-empty-action" onClick={this.startConversation}>
+                                            <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+                                            Start a conversation
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                        </section>
                     </div>
                 </section>
             </SideBar>

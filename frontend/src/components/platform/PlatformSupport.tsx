@@ -1,8 +1,11 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import TypingIndicator from '../TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../../lib/support-realtime';
+import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../../lib/support-chat-ui';
 
 type SupportMessage = {
   id: number;
@@ -20,6 +23,11 @@ type SupportConversation = {
   messages?: SupportMessage[];
   tenant?: { name: string; slug: string } | null;
   creator?: { name: string; username: string } | null;
+  latest_message?: {
+    author_role: string;
+    body: string;
+    created_at: string;
+  } | null;
 };
 
 type ConversationPage = {
@@ -66,7 +74,9 @@ export default function PlatformSupport() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [replyError, setReplyError] = useState('');
+  const [search, setSearch] = useState('');
   const {typingByConversation, handleTyping} = useSupportTypingIndicators('platform_admin');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const loadConversation = useCallback(async (conversationId: number) => {
     const result = await readJson(await fetch(
@@ -144,6 +154,19 @@ export default function PlatformSupport() {
     ? null
     : `/api/backend/platform/support/conversations/${selectedId}/typing`;
   const [markTyping, stopTyping] = useSupportTyping(typingEndpoint, realtimeStatus === 'connected');
+  const filteredConversations = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return conversations.data;
+    return conversations.data.filter((conversation) => (
+      `${conversation.subject} ${conversation.tenant?.name || ''} ${conversation.latest_message?.body || ''}`
+        .toLocaleLowerCase()
+        .includes(query)
+    ));
+  }, [conversations.data, search]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
+  }, [activeConversation?.id, activeConversation?.messages?.length]);
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -177,147 +200,248 @@ export default function PlatformSupport() {
     }
   }
 
+  const statusLabel = realtimeStatus === 'connected'
+    ? 'Live updates connected'
+    : realtimeStatus === 'disabled'
+      ? 'Add Pusher keys to enable live updates'
+      : realtimeStatus === 'error'
+        ? 'Live connection failed; messages remain available'
+        : realtimeStatus === 'disconnected'
+          ? 'Reconnecting to live updates…'
+          : 'Connecting to live updates…';
+  const statusClass = realtimeStatus === 'connected'
+    ? 'is-live'
+    : realtimeStatus === 'error'
+      ? 'is-error'
+      : '';
+  const messages = activeConversation?.messages || [];
+
   return (
     <section className="platform-page">
       <div>
-        <div className="platform-hero mb-6">
-          <p className="mb-2 text-sm font-bold uppercase tracking-[.15em] text-emerald-100">Support</p>
-          <h1 className="m-0 text-3xl font-extrabold">Platform support inbox</h1>
-          <p className="mb-0 mt-2 text-sm text-emerald-50/85">
-            Read canteen admin requests and reply in the conversation thread.
-          </p>
-          <p className="mb-0 mt-2 text-xs text-emerald-100" role="status">
-            {realtimeStatus === 'connected'
-              ? 'Live updates connected'
-              : realtimeStatus === 'disabled'
-                ? 'Add Pusher keys to enable live updates'
-                : realtimeStatus === 'error'
-                  ? 'Live connection failed; messages remain available'
-                  : 'Connecting to live updates…'}
-          </p>
-        </div>
-
-        {error && <p className="mb-5 rounded-xl bg-red-950 px-4 py-3 text-red-200" role="alert">{error}</p>}
-
-        <div className="grid gap-5 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.7fr)]">
-          <section className="platform-panel">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="m-0 text-lg font-extrabold">Canteen messages</h2>
-              <span className="text-sm text-slate-400">{conversations.total} total</span>
-            </div>
-            {loadingList ? <p className="py-5 text-slate-400">Loading messages…</p> : (
-              <div className="flex flex-col gap-2">
-                {conversations.data.map((conversation) => (
-                  <button
-                    type="button"
-                    key={conversation.id}
-                    onClick={() => {
-                      setSelectedId(conversation.id);
-                      setReplyError('');
-                      setReply('');
-                    }}
-                    className={`rounded-xl border p-3 text-left transition ${
-                      selectedId === conversation.id
-                        ? 'border-emerald-500 bg-emerald-950/50'
-                        : 'border-slate-700 hover:border-slate-500'
-                    }`}
-                  >
-                    <span className="block font-bold text-slate-100">{conversation.subject}</span>
-                    <span className="mt-1 block text-sm text-slate-400">
-                      {conversation.tenant?.name || 'Unknown canteen'} · {conversation.messages_count || 0} message(s)
-                    </span>
-                    {typingByConversation[conversation.id] && (
-                      <TypingIndicator
-                        label="Canteen admin is typing"
-                        className="mt-1 text-xs text-emerald-300"
-                      />
-                    )}
-                    <span className="mt-1 block text-xs uppercase text-emerald-300">{conversation.status}</span>
-                  </button>
-                ))}
-                {!conversations.data.length && <p className="py-4 text-slate-400">No support requests yet.</p>}
+        <div className="support-chat-page">
+          <header className="support-chat-heading">
+            <div className="support-chat-heading-copy">
+              <span className="support-chat-heading-mark" aria-hidden="true">
+                <FontAwesomeIcon icon={faComments} />
+              </span>
+              <div>
+                <p className="support-chat-eyebrow">Support</p>
+                <h1 className="support-chat-title">Platform support inbox</h1>
+                <p className="support-chat-description">
+                  Read canteen admin requests and reply in the conversation thread.
+                </p>
               </div>
-            )}
-            <div className="mt-5 flex items-center justify-between gap-3 text-sm text-slate-400">
-              <button
-                type="button"
-                className="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50"
-                disabled={loadingList || page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-              >
-                Previous
-              </button>
-              <span>Page {conversations.current_page} of {conversations.last_page}</span>
-              <button
-                type="button"
-                className="rounded-lg border border-slate-700 px-3 py-2 disabled:opacity-50"
-                disabled={loadingList || page >= conversations.last_page}
-                onClick={() => setPage((current) => Math.min(conversations.last_page, current + 1))}
-              >
-                Next
-              </button>
             </div>
-          </section>
+            <span className={`support-chat-status ${statusClass}`} role="status">
+              <span className="support-chat-status-dot" />
+              {statusLabel}
+            </span>
+          </header>
 
-          <section className="platform-panel">
-            {loadingConversation ? <p className="py-6 text-slate-400">Loading conversation…</p> : activeConversation ? (
-              <>
-                <header className="mb-4 border-b border-slate-700 pb-4">
-                  <p className="mb-1 text-sm text-emerald-300">{activeConversation.tenant?.name || 'Unknown canteen'}</p>
-                  <h2 className="m-0 text-xl font-extrabold">{activeConversation.subject}</h2>
-                  <p className="mb-0 mt-1 text-sm text-slate-400">
-                    Started by {activeConversation.creator?.name || 'Deleted account'} · {activeConversation.status}
+          {error && <p className="support-chat-alert" role="alert">{error}</p>}
+
+          <div className="support-messenger">
+            <aside className={`support-messenger-sidebar ${selectedId !== null ? 'is-mobile-hidden' : ''}`}>
+              <div className="support-messenger-sidebar-head">
+                <div>
+                  <h2 className="support-messenger-sidebar-title">Canteen messages</h2>
+                  <p className="support-messenger-sidebar-subtitle">
+                    {loadingList ? 'Loading inbox…' : `${conversations.total} support conversation${conversations.total === 1 ? '' : 's'}`}
                   </p>
-                  {typingByConversation[activeConversation.id] && (
-                    <TypingIndicator
-                      label="Canteen admin is typing"
-                      className="mt-1 text-xs text-emerald-300"
-                    />
-                  )}
-                </header>
-                <div className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto">
-                  {(activeConversation.messages || []).map((message) => (
-                    <article key={message.id} className="rounded-xl border border-slate-700 bg-slate-900/60 p-4">
-                      <div className="mb-2 flex flex-wrap justify-between gap-2">
-                        <strong className="text-slate-100">
-                          {message.author_role === 'platform_admin' ? 'Platform support' : 'Canteen admin'}
-                        </strong>
-                        <time className="text-xs text-slate-400">{new Date(message.created_at).toLocaleString()}</time>
-                      </div>
-                      <p className="mb-0 whitespace-pre-wrap text-slate-300">{message.body}</p>
-                    </article>
-                  ))}
                 </div>
-                <form noValidate onSubmit={sendReply} className="mt-5 border-t border-slate-700 pt-4">
-                  <label htmlFor="platform-support-reply" className="mb-2 block text-sm font-bold text-slate-300">Reply</label>
-                  <textarea
-                    id="platform-support-reply"
-                    className="platform-filter min-h-28 w-full"
-                    maxLength={20000}
-                    value={reply}
-                    onChange={(event) => {
-                      setReply(event.target.value);
-                      setError('');
-                      setReplyError('');
-                      if (event.target.value.trim()) markTyping();
-                      else stopTyping();
-                    }}
-                    aria-invalid={Boolean(replyError)}
-                    aria-describedby={replyError ? 'platform-support-reply-error' : undefined}
-                    required
-                  />
-                  {replyError && <p id="platform-support-reply-error" className="field-error" role="alert">{replyError}</p>}
-                  <button type="submit" className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white disabled:opacity-50" disabled={sending}>
-                    {sending ? 'Sending…' : 'Send reply'}
-                  </button>
-                </form>
-              </>
-            ) : (
-              <div className="grid min-h-64 place-items-center text-center text-slate-400">
-                Select a canteen support conversation to read and reply.
               </div>
-            )}
-          </section>
+              <div className="support-messenger-search-wrap">
+                <label className="support-messenger-search">
+                  <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search canteens or messages"
+                    aria-label="Search support conversations"
+                  />
+                </label>
+              </div>
+              <div className="support-messenger-list">
+                {loadingList ? (
+                  <p className="support-messenger-list-empty">Loading messages…</p>
+                ) : filteredConversations.length > 0 ? (
+                  filteredConversations.map((conversation) => {
+                    const tenantName = conversation.tenant?.name || 'Unknown canteen';
+                    return (
+                      <button
+                        type="button"
+                        key={conversation.id}
+                        onClick={() => {
+                          setSelectedId(conversation.id);
+                          setReplyError('');
+                          setReply('');
+                        }}
+                        className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''}`}
+                      >
+                        <span className="support-messenger-avatar is-member">{getChatInitials(tenantName)}</span>
+                        <span className="support-messenger-item-copy">
+                          <span className="support-messenger-item-top">
+                            <span className="support-messenger-item-title">{tenantName}</span>
+                            <time className="support-messenger-item-time">
+                              {formatChatTime(conversation.latest_message?.created_at)}
+                            </time>
+                          </span>
+                          <span className="support-messenger-item-preview">{conversation.subject}</span>
+                          <span className="support-messenger-item-preview">
+                            {getChatPreview(conversation.latest_message, 'platform_admin')}
+                          </span>
+                          <span className="support-messenger-item-meta">
+                            {conversation.messages_count || 0} messages
+                          </span>
+                          {typingByConversation[conversation.id] && (
+                            <TypingIndicator
+                              label="Canteen admin is typing"
+                              className="mt-1 text-xs text-emerald-700"
+                            />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="support-messenger-list-empty">
+                    {search.trim() ? 'No conversations match your search.' : 'No support requests yet.'}
+                  </div>
+                )}
+              </div>
+              <div className="support-messenger-pagination">
+                <button
+                  type="button"
+                  disabled={loadingList || page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  Previous
+                </button>
+                <span>Page {conversations.current_page} of {conversations.last_page}</span>
+                <button
+                  type="button"
+                  disabled={loadingList || page >= conversations.last_page}
+                  onClick={() => setPage((current) => Math.min(conversations.last_page, current + 1))}
+                >
+                  Next
+                </button>
+              </div>
+            </aside>
+
+            <section className={`support-messenger-main ${selectedId === null ? 'is-mobile-hidden' : ''}`}>
+              {loadingConversation ? (
+                <div className="support-messenger-empty">
+                  <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                  <h3>Loading conversation</h3>
+                  <p>The message history will appear here in a moment.</p>
+                </div>
+              ) : activeConversation ? (
+                <>
+                  <header className="support-messenger-main-head">
+                    <button
+                      type="button"
+                      className="support-messenger-back"
+                      onClick={() => {
+                        setSelectedId(null);
+                        setActiveConversation(null);
+                      }}
+                      aria-label="Back to canteen messages"
+                    >
+                      <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+                    </button>
+                    <span className="support-messenger-avatar is-member">
+                      {getChatInitials(activeConversation.tenant?.name || 'Canteen')}
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="support-messenger-main-title">
+                        {activeConversation.tenant?.name || 'Unknown canteen'}
+                      </h2>
+                      <p className="support-messenger-main-subtitle">
+                        {activeConversation.subject} · {activeConversation.creator?.name || 'Deleted account'}
+                        {typingByConversation[activeConversation.id] && ' · typing…'}
+                      </p>
+                    </div>
+                    <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
+                      {activeConversation.status}
+                    </span>
+                  </header>
+                  <div className="support-messenger-thread">
+                    {messages.length === 0 ? (
+                      <div className="support-messenger-empty">
+                        <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                        <h3>No messages yet</h3>
+                        <p>Send a reply to start helping this canteen.</p>
+                      </div>
+                    ) : messages.map((message, index) => {
+                      const mine = message.author_role === 'platform_admin';
+                      const previousMessage = messages[index - 1];
+                      const showDay = !previousMessage
+                        || new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString();
+                      const author = mine ? 'You' : message.author?.name || 'Canteen admin';
+
+                      return (
+                        <Fragment key={message.id}>
+                          {showDay && <span className="support-messenger-day">{formatMessageDay(message.created_at)}</span>}
+                          <div className={`support-messenger-row ${mine ? 'is-mine' : ''}`}>
+                            <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
+                              <span className="support-messenger-bubble-author">{author}</span>
+                              <p className="support-messenger-bubble-text">{message.body}</p>
+                              <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                            </article>
+                          </div>
+                        </Fragment>
+                      );
+                    })}
+                    <div ref={messagesEndRef} />
+                  </div>
+                  {typingByConversation[activeConversation.id] && (
+                    <div className="support-chat-typing">Canteen admin is typing…</div>
+                  )}
+                  {replyError && <p id="platform-support-reply-error" className="field-error mx-3 mb-1" role="alert">{replyError}</p>}
+                  <form noValidate onSubmit={sendReply} className="support-messenger-composer">
+                    <label className="support-messenger-input-wrap">
+                      <textarea
+                        value={reply}
+                        onChange={(event) => {
+                          setReply(event.target.value);
+                          setError('');
+                          setReplyError('');
+                          if (event.target.value.trim()) markTyping();
+                          else stopTyping();
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault();
+                            event.currentTarget.form?.requestSubmit();
+                          }
+                        }}
+                        rows={1}
+                        maxLength={20000}
+                        aria-label="Write a reply"
+                        aria-invalid={Boolean(replyError)}
+                        aria-describedby={replyError ? 'platform-support-reply-error' : undefined}
+                        placeholder="Write a reply…"
+                        required
+                        className="support-messenger-input"
+                      />
+                    </label>
+                    <button type="submit" className="support-messenger-send" disabled={sending || !reply.trim()} aria-label="Send reply" title="Send reply">
+                      <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
+                    </button>
+                  </form>
+                  <div className="support-messenger-hint">Enter to send · Shift + Enter for a new line</div>
+                </>
+              ) : (
+                <div className="support-messenger-empty">
+                  <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                  <h3>Support conversations</h3>
+                  <p>Select a canteen to see its complete message history and reply directly to its admin.</p>
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       </div>
     </section>

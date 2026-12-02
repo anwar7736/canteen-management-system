@@ -80,6 +80,10 @@ class SupportChatTest extends TestCase
             ->assertJsonPath('conversation_type', 'member')
             ->assertJsonPath('messages.0.body', 'Is dinner available today?');
         $conversationId = $response->json('id');
+        $this->withHeaders($headers)
+            ->getJson('/api/user/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.latest_message.body', 'Is dinner available today?');
 
         $authResponse = $this->withHeaders($headers)
             ->postJson('/api/broadcasting/auth', [
@@ -118,13 +122,18 @@ class SupportChatTest extends TestCase
             ->getJson('/api/tenant/member-conversations')
             ->assertOk()
             ->assertJsonPath('data.0.id', $conversationId)
-            ->assertJsonPath('data.0.creator.name', 'Chat member');
+            ->assertJsonPath('data.0.creator.name', 'Chat member')
+            ->assertJsonPath('data.0.latest_message.body', 'Is dinner available today?');
         $this->withHeaders($headers)
             ->postJson("/api/tenant/member-conversations/{$conversationId}/messages", [
                 'body' => 'Yes, dinner is available.',
             ])
             ->assertOk()
             ->assertJsonPath('messages.1.body', 'Yes, dinner is available.');
+        $this->withHeaders($headers)
+            ->getJson('/api/tenant/member-conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.latest_message.body', 'Yes, dinner is available.');
 
         Sanctum::actingAs($member, ['user']);
         $this->withHeaders($headers)

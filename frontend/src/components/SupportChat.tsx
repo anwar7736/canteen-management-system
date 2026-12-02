@@ -1,8 +1,11 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Axios from 'axios';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus } from '@fortawesome/free-solid-svg-icons';
 import API from '../api/API';
+import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../lib/support-chat-ui';
 import TypingIndicator from './TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../lib/support-realtime';
 
@@ -16,6 +19,12 @@ type SupportMessage = {
   author: {name: string; username: string} | null;
 };
 
+type ConversationPreview = {
+  author_role: string;
+  body: string;
+  created_at: string;
+};
+
 type Conversation = {
   id: number;
   subject: string;
@@ -23,6 +32,7 @@ type Conversation = {
   messages_count?: number;
   messages?: SupportMessage[];
   creator?: {name: string; username: string} | null;
+  latest_message?: ConversationPreview | null;
 };
 
 type ConversationPage = {
@@ -65,6 +75,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [tenantSlug, setTenantSlug] = useState('');
+  const [search, setSearch] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const conversationLoadVersionRef = useRef(0);
   const {typingByConversation, handleTyping} = useSupportTypingIndicators(isMember ? 'user' : 'admin');
@@ -156,10 +167,19 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
     ? null
     : `${isMember ? API.MemberSupportConversations : API.TenantMemberConversations}/${selectedId}/typing`;
   const [markTyping, stopTyping] = useSupportTyping(typingEndpoint, realtimeStatus === 'connected');
+  const filteredConversations = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return conversations.data;
+    return conversations.data.filter((conversation) => (
+      `${conversation.subject} ${conversation.creator?.name || ''} ${conversation.latest_message?.body || ''}`
+        .toLocaleLowerCase()
+        .includes(query)
+    ));
+  }, [conversations.data, search]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
-  }, [activeConversation?.messages?.length]);
+  }, [activeConversation?.id, activeConversation?.messages?.length]);
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -217,30 +237,53 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
     disconnected: 'Reconnecting…',
     error: 'Live connection failed. Messages still save normally.',
   }[realtimeStatus];
+  const statusClass = realtimeStatus === 'connected'
+    ? 'is-live'
+    : realtimeStatus === 'error'
+      ? 'is-error'
+      : '';
+  const messageList = activeConversation?.messages || [];
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 lg:px-7">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-[.15em] text-emerald-600">
-            {isMember ? 'Canteen support' : 'Member inbox'}
-          </p>
-          <h1 className="m-0 text-2xl font-extrabold text-[var(--text-primary)]">
-            {isMember ? 'Chat with your canteen admin' : 'Member chats'}
-          </h1>
+    <section className="support-chat-page">
+      <header className="support-chat-heading">
+        <div className="support-chat-heading-copy">
+          <span className="support-chat-heading-mark" aria-hidden="true">
+            <FontAwesomeIcon icon={faComments} />
+          </span>
+          <div>
+            <p className="support-chat-eyebrow">{isMember ? 'Canteen support' : 'Member inbox'}</p>
+            <h1 className="support-chat-title">
+              {isMember ? 'Chat with your canteen admin' : 'Member chats'}
+            </h1>
+            <p className="support-chat-description">
+              {isMember
+                ? 'Ask a question and keep the whole conversation in one place.'
+                : 'Reply to member questions and follow every conversation here.'}
+            </p>
+          </div>
         </div>
-        <p className="m-0 text-xs text-[var(--text-secondary)]" role="status">{statusLabel}</p>
+        <span className={`support-chat-status ${statusClass}`} role="status">
+          <span className="support-chat-status-dot" />
+          {statusLabel}
+        </span>
       </header>
 
-      {error && <p className="mb-4 rounded-lg bg-rose-100 px-3 py-2 text-sm text-rose-800" role="alert">{error}</p>}
+      {error && <p className="support-chat-alert" role="alert">{error}</p>}
 
-      <div className="grid min-h-[65vh] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm md:grid-cols-[minmax(230px,0.75fr)_minmax(0,1.5fr)]">
-        <aside className={`${selectedId !== null || composing ? 'hidden md:flex' : 'flex'} min-w-0 flex-col border-b border-[var(--border)] md:border-b-0 md:border-r`}>
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] p-4">
-            <h2 className="m-0 text-base font-bold text-[var(--text-primary)]">Conversations</h2>
+      <div className="support-messenger">
+        <aside className={`support-messenger-sidebar ${selectedId !== null || composing ? 'is-mobile-hidden' : ''}`}>
+          <div className="support-messenger-sidebar-head">
+            <div>
+              <h2 className="support-messenger-sidebar-title">Conversations</h2>
+              <p className="support-messenger-sidebar-subtitle">
+                {loading ? 'Loading your inbox…' : `${conversations.total} conversation${conversations.total === 1 ? '' : 's'}`}
+              </p>
+            </div>
             {isMember && (
               <button
                 type="button"
+                className="support-messenger-new"
                 onClick={() => {
                   setSelectedId(null);
                   setActiveConversation(null);
@@ -248,171 +291,261 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                   setFieldErrors({});
                   setError('');
                 }}
-                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"
+                aria-label="Start a new chat"
+                title="Start a new chat"
               >
-                New chat
+                <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
               </button>
             )}
           </div>
-          <div className="flex-1 space-y-1 overflow-y-auto p-2">
-            {loading ? <p className="p-3 text-sm text-[var(--text-secondary)]">Loading chats…</p> : (
-              conversations.data.map((conversation) => (
-                <button
-                  type="button"
-                  key={conversation.id}
-                  onClick={() => {
-                    setComposing(false);
-                    setActiveConversation(null);
-                    setSelectedId(conversation.id);
-                    setFieldErrors({});
-                  }}
-                  className={`w-full rounded-xl p-3 text-left ${
-                    selectedId === conversation.id
-                      ? 'bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-950/30'
-                      : 'hover:bg-[var(--surface-muted)]'
-                  }`}
-                >
-                  <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{conversation.subject}</span>
-                  <span className="mt-1 block text-xs text-[var(--text-secondary)]">
-                    {isMember ? 'Canteen admin' : conversation.creator?.name || 'Member'}
-                    {' · '}{conversation.messages_count || 0} messages
-                  </span>
-                  {typingByConversation[conversation.id] && (
-                    <TypingIndicator
-                      label={isMember ? 'Canteen admin is typing' : 'Member is typing'}
-                      className="mt-1 text-xs text-emerald-700"
-                    />
-                  )}
-                </button>
-              ))
-            )}
-            {!loading && conversations.data.length === 0 && (
-              <p className="p-3 text-sm text-[var(--text-secondary)]">
-                {isMember ? 'Start a chat with your canteen admin.' : 'No member chats yet.'}
-              </p>
+          <div className="support-messenger-search-wrap">
+            <label className="support-messenger-search">
+              <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search conversations"
+                aria-label="Search conversations"
+              />
+            </label>
+          </div>
+          <div className="support-messenger-list">
+            {loading ? (
+              <p className="support-messenger-list-empty">Loading chats…</p>
+            ) : filteredConversations.length > 0 ? (
+              filteredConversations.map((conversation) => {
+                const contact = isMember ? 'Canteen admin' : conversation.creator?.name || 'Member';
+                return (
+                  <button
+                    type="button"
+                    key={conversation.id}
+                    onClick={() => {
+                      setComposing(false);
+                      setActiveConversation(null);
+                      setSelectedId(conversation.id);
+                      setFieldErrors({});
+                    }}
+                    className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''}`}
+                  >
+                    <span className={`support-messenger-avatar ${isMember ? 'is-admin' : 'is-member'}`}>
+                      {getChatInitials(contact)}
+                    </span>
+                    <span className="support-messenger-item-copy">
+                      <span className="support-messenger-item-top">
+                        <span className="support-messenger-item-title">{conversation.subject}</span>
+                        <time className="support-messenger-item-time">
+                          {formatChatTime(conversation.latest_message?.created_at)}
+                        </time>
+                      </span>
+                      <span className="support-messenger-item-preview">
+                        {getChatPreview(conversation.latest_message, isMember ? 'user' : 'admin')}
+                      </span>
+                      <span className="support-messenger-item-meta">
+                        {contact}
+                        <span aria-hidden="true">·</span>
+                        {conversation.messages_count || 0} messages
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="support-messenger-list-empty">
+                {search.trim()
+                  ? 'No conversations match your search.'
+                  : isMember ? 'Start a chat with your canteen admin.' : 'No member chats yet.'}
+              </div>
             )}
           </div>
         </aside>
 
-        <section className={`${selectedId === null && !composing ? 'hidden md:flex' : 'flex'} min-w-0 flex-col`}>
+        <section className={`support-messenger-main ${selectedId === null && !composing ? 'is-mobile-hidden' : ''}`}>
           {composing && isMember ? (
-            <form noValidate onSubmit={sendMessage} className="flex flex-1 flex-col">
-              <div className="flex items-center gap-3 border-b border-[var(--border)] p-4">
-                <button type="button" className="md:hidden" onClick={() => setComposing(false)} aria-label="Back to chats">←</button>
-                <h2 className="m-0 text-base font-bold text-[var(--text-primary)]">New chat</h2>
-              </div>
-              <div className="grid flex-1 content-start gap-3 p-4">
-                <label className="grid gap-1 text-sm font-semibold text-[var(--text-primary)]">
-                  Subject
-                  <input
-                    value={subject}
-                    onChange={(event) => {
-                      setSubject(event.target.value);
-                      setFieldErrors((current) => ({...current, subject: ''}));
-                    }}
-                    aria-invalid={Boolean(fieldErrors.subject)}
-                    aria-describedby={fieldErrors.subject ? 'support-subject-error' : undefined}
-                    maxLength={255}
-                    required
-                    className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 font-normal"
-                  />
-                  {fieldErrors.subject && <p id="support-subject-error" className="field-error m-0" role="alert">{fieldErrors.subject}</p>}
-                </label>
-                <label className="grid gap-1 text-sm font-semibold text-[var(--text-primary)]">
-                  Message
-                  <textarea
-                    value={firstMessage}
-                    onChange={(event) => {
-                      setFirstMessage(event.target.value);
-                      setFieldErrors((current) => ({...current, firstMessage: ''}));
-                    }}
-                    aria-invalid={Boolean(fieldErrors.firstMessage)}
-                    aria-describedby={fieldErrors.firstMessage ? 'support-first-message-error' : undefined}
-                    maxLength={20000}
-                    rows={6}
-                    required
-                    className="resize-y rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 font-normal"
-                  />
-                  {fieldErrors.firstMessage && <p id="support-first-message-error" className="field-error m-0" role="alert">{fieldErrors.firstMessage}</p>}
-                </label>
-              </div>
-              <div className="border-t border-[var(--border)] p-3 text-right">
-                <button type="submit" disabled={sending} className="rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white disabled:opacity-60">
-                  {sending ? 'Sending…' : 'Send message'}
-                </button>
-              </div>
-            </form>
-          ) : activeConversation ? (
             <>
-              <header className="flex items-center gap-3 border-b border-[var(--border)] p-4">
+              <header className="support-messenger-main-head">
                 <button
                   type="button"
-                  className="md:hidden"
+                  className="support-messenger-back"
+                  onClick={() => setComposing(false)}
+                  aria-label="Back to conversations"
+                >
+                  <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+                </button>
+                <span className="support-messenger-avatar is-admin">CA</span>
+                <div>
+                  <h2 className="support-messenger-main-title">New message</h2>
+                  <p className="support-messenger-main-subtitle">Canteen admin support</p>
+                </div>
+              </header>
+              <form noValidate onSubmit={sendMessage} className="support-messenger-form">
+                <div className="support-messenger-form-card">
+                  <h3>Start a conversation</h3>
+                  <p>Share a clear subject and your message. The canteen admin will reply here.</p>
+                  <label className="support-messenger-field">
+                    Subject
+                    <input
+                      value={subject}
+                      onChange={(event) => {
+                        setSubject(event.target.value);
+                        setFieldErrors((current) => ({...current, subject: ''}));
+                      }}
+                      aria-invalid={Boolean(fieldErrors.subject)}
+                      aria-describedby={fieldErrors.subject ? 'support-subject-error' : undefined}
+                      maxLength={255}
+                      required
+                    />
+                    {fieldErrors.subject && <span id="support-subject-error" className="field-error" role="alert">{fieldErrors.subject}</span>}
+                  </label>
+                  <label className="support-messenger-field">
+                    Message
+                    <textarea
+                      value={firstMessage}
+                      onChange={(event) => {
+                        setFirstMessage(event.target.value);
+                        setFieldErrors((current) => ({...current, firstMessage: ''}));
+                      }}
+                      aria-invalid={Boolean(fieldErrors.firstMessage)}
+                      aria-describedby={fieldErrors.firstMessage ? 'support-first-message-error' : undefined}
+                      maxLength={20000}
+                      required
+                    />
+                    {fieldErrors.firstMessage && <span id="support-first-message-error" className="field-error" role="alert">{fieldErrors.firstMessage}</span>}
+                  </label>
+                  <div className="support-messenger-form-actions">
+                    <button type="submit" disabled={sending} className="support-messenger-send support-messenger-send-label">
+                      <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
+                      {sending ? 'Sending…' : 'Send message'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </>
+          ) : activeConversation ? (
+            <>
+              <header className="support-messenger-main-head">
+                <button
+                  type="button"
+                  className="support-messenger-back"
                   onClick={() => {
                     setActiveConversation(null);
                     setSelectedId(null);
                   }}
-                  aria-label="Back to chats"
-                >←</button>
+                  aria-label="Back to conversations"
+                >
+                  <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+                </button>
+                <span className={`support-messenger-avatar ${isMember ? 'is-admin' : 'is-member'}`}>
+                  {getChatInitials(isMember ? 'Canteen admin' : activeConversation.creator?.name || 'Member')}
+                </span>
                 <div className="min-w-0">
-                  <h2 className="m-0 truncate text-base font-bold text-[var(--text-primary)]">{activeConversation.subject}</h2>
-                  <p className="m-0 text-xs text-[var(--text-secondary)]">
+                  <h2 className="support-messenger-main-title">{activeConversation.subject}</h2>
+                  <p className="support-messenger-main-subtitle">
                     {isMember ? 'Canteen admin' : activeConversation.creator?.name || 'Member'}
+                    {typingByConversation[activeConversation.id] && ' · typing…'}
                   </p>
-                  {typingByConversation[activeConversation.id] && (
-                    <TypingIndicator
-                      label={isMember ? 'Canteen admin is typing' : 'Member is typing'}
-                      className="mt-1 text-xs text-emerald-700"
-                    />
-                  )}
                 </div>
+                <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
+                  {activeConversation.status}
+                </span>
               </header>
-              <div className="flex-1 space-y-3 overflow-y-auto bg-[var(--surface-muted)] p-4">
-                {(activeConversation.messages || []).map((message) => {
+              <div className="support-messenger-thread">
+                {messageList.length === 0 ? (
+                  <div className="support-messenger-empty">
+                    <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+                    <h3>No messages yet</h3>
+                    <p>Send the first message to get this conversation started.</p>
+                  </div>
+                ) : messageList.map((message, index) => {
                   const mine = isMember ? message.author_role === 'user' : message.author_role === 'admin';
+                  const previousMessage = messageList[index - 1];
+                  const showDay = !previousMessage
+                    || new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString();
+                  const author = mine ? 'You' : isMember ? 'Canteen admin' : message.author?.name || 'Member';
+
                   return (
-                    <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                      <article className={`max-w-[85%] rounded-2xl px-3 py-2 ${
-                        mine ? 'rounded-br-md bg-emerald-600 text-white' : 'rounded-bl-md bg-[var(--surface)] text-[var(--text-primary)] shadow-sm'
-                      }`}>
-                        <p className="m-0 whitespace-pre-wrap break-words text-sm">{message.body}</p>
-                        <time className={`mt-1 block text-right text-[10px] ${mine ? 'text-emerald-100' : 'text-[var(--text-secondary)]'}`}>
-                          {new Date(message.created_at).toLocaleString()}
-                        </time>
-                      </article>
-                    </div>
+                    <Fragment key={message.id}>
+                      {showDay && <span className="support-messenger-day">{formatMessageDay(message.created_at)}</span>}
+                      <div className={`support-messenger-row ${mine ? 'is-mine' : ''}`}>
+                        <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
+                          <span className="support-messenger-bubble-author">{author}</span>
+                          <p className="support-messenger-bubble-text">{message.body}</p>
+                          <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                        </article>
+                      </div>
+                    </Fragment>
                   );
                 })}
                 <div ref={messagesEndRef} />
               </div>
-              <form noValidate onSubmit={sendMessage} className="flex items-end gap-2 border-t border-[var(--border)] p-3">
-                <textarea
-                  value={reply}
-                  onChange={(event) => {
-                    setReply(event.target.value);
-                    setError('');
-                    setFieldErrors((current) => ({...current, reply: ''}));
-                    if (event.target.value.trim()) markTyping();
-                    else stopTyping();
-                  }}
-                  rows={2}
-                  maxLength={20000}
-                  required
-                  aria-label="Write a message"
-                  aria-invalid={Boolean(fieldErrors.reply)}
-                  aria-describedby={fieldErrors.reply ? 'support-reply-error' : undefined}
-                  placeholder="Type a message…"
-                  className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-primary)]"
-                />
-                <button type="submit" disabled={sending} className="shrink-0 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-                  {sending ? '…' : 'Send'}
+              {typingByConversation[activeConversation.id] && (
+                <div className="support-chat-typing">
+                  {isMember ? 'Canteen admin is typing…' : 'Member is typing…'}
+                </div>
+              )}
+              {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}
+              <form noValidate onSubmit={sendMessage} className="support-messenger-composer">
+                <label className="support-messenger-input-wrap">
+                  <textarea
+                    value={reply}
+                    onChange={(event) => {
+                      setReply(event.target.value);
+                      setError('');
+                      setFieldErrors((current) => ({...current, reply: ''}));
+                      if (event.target.value.trim()) markTyping();
+                      else stopTyping();
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    rows={1}
+                    maxLength={20000}
+                    required
+                    aria-label="Write a message"
+                    aria-invalid={Boolean(fieldErrors.reply)}
+                    aria-describedby={fieldErrors.reply ? 'support-reply-error' : undefined}
+                    placeholder="Write a message…"
+                    className="support-messenger-input"
+                  />
+                </label>
+                <button type="submit" disabled={sending || !reply.trim()} className="support-messenger-send" aria-label="Send message" title="Send message">
+                  <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
                 </button>
               </form>
-              {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-2" role="alert">{fieldErrors.reply}</p>}
+              <div className="support-messenger-hint">Enter to send · Shift + Enter for a new line</div>
             </>
+          ) : loading ? (
+            <div className="support-messenger-empty">
+              <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+              <h3>Loading conversation</h3>
+              <p>Your messages will appear here in a moment.</p>
+            </div>
           ) : (
-            <div className="grid flex-1 place-items-center p-6 text-center text-sm text-[var(--text-secondary)]">
-              Select a conversation to start messaging.
+            <div className="support-messenger-empty">
+              <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+              <h3>{isMember ? 'Your canteen chat starts here' : 'Your member conversations'}</h3>
+              <p>
+                {isMember
+                  ? 'Choose a conversation to see the full message history, or start a new chat with your canteen admin.'
+                  : 'Choose a member conversation to read the messages and reply directly.'}
+              </p>
+              {isMember && conversations.data.length === 0 && (
+                <button
+                  type="button"
+                  className="support-messenger-empty-action"
+                  onClick={() => {
+                    setComposing(true);
+                    setFieldErrors({});
+                    setError('');
+                  }}
+                >
+                  <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+                  Start a new conversation
+                </button>
+              )}
             </div>
           )}
         </section>

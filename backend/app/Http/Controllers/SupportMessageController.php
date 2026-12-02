@@ -22,7 +22,10 @@ class SupportMessageController extends Controller
         return SupportConversation::query()
             ->where('tenant_id', $tenantId)
             ->where('conversation_type', 'platform')
-            ->with(['creator:id,name,username'])
+            ->with([
+                'creator:id,name,username',
+                'latestMessage',
+            ])
             ->withCount('messages')
             ->orderByDesc('updated_at')
             ->paginate(20);
@@ -91,6 +94,7 @@ class SupportMessageController extends Controller
                 'creator' => fn ($query) => $query
                     ->withoutGlobalScope(TenantScope::class)
                     ->select('id', 'name', 'username'),
+                'latestMessage',
             ])
             ->withCount('messages')
             ->orderByDesc('updated_at')
@@ -124,6 +128,7 @@ class SupportMessageController extends Controller
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'member')
             ->where('created_by_id', $request->user()->getKey())
+            ->with('latestMessage')
             ->withCount('messages')
             ->orderByDesc('updated_at')
             ->paginate(20);
@@ -192,6 +197,7 @@ class SupportMessageController extends Controller
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'member')
             ->with(['creator:id,name,username'])
+            ->with('latestMessage')
             ->withCount('messages')
             ->orderByDesc('updated_at')
             ->paginate(20);
