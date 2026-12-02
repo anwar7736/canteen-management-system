@@ -31,6 +31,15 @@ class Dashboard extends React.Component{
         }
 
         componentDidMount=()=>{
+         window.addEventListener('tenant-data-changed', this.loadDashboardData);
+         this.loadDashboardData();
+        }
+
+        componentWillUnmount=()=>{
+         window.removeEventListener('tenant-data-changed', this.loadDashboardData);
+        }
+
+        loadDashboardData=()=>{
          const user_id = localStorage.getItem('id');
          const token_no = localStorage.getItem('token_no');
 

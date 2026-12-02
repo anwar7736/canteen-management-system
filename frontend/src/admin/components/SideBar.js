@@ -12,6 +12,7 @@ import {signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../../utils/sidebarScroll';
 import BrowserPushToggle from '../../components/BrowserPushToggle';
 import AssistantWidget from '../../components/AssistantWidget';
+import {subscribeToAppRealtime} from '../../lib/app-realtime';
 
 const navigation = [
     {to: '/admin', label: 'Overview', icon: faHouse, end: true},
@@ -41,6 +42,7 @@ class SideBar extends Component {
             user_id: '',
             shopLogo: '',
         };
+        this.stopRealtime = null;
     }
 
     componentDidMount() {
@@ -49,6 +51,14 @@ class SideBar extends Component {
 
         window.addEventListener('shop-logo-updated', this.handleShopLogoUpdated);
         const user_id = localStorage.getItem('id');
+        this.stopRealtime = subscribeToAppRealtime({
+            tenantSlug: localStorage.getItem('tenant_slug'),
+            userId: user_id,
+            onTenantDataChanged: () => window.dispatchEvent(new Event('tenant-data-changed')),
+            onAccessRevoked: () => {
+                void this.Logout();
+            },
+        });
         this.setState({
             user_id,
             shopLogo: localStorage.getItem('shop_logo') || '',
@@ -75,6 +85,7 @@ class SideBar extends Component {
 
     componentWillUnmount() {
         window.removeEventListener('shop-logo-updated', this.handleShopLogoUpdated);
+        if (this.stopRealtime) this.stopRealtime();
     }
 
     handleShopLogoUpdated = (event) => {

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\CreateTenantWorkspace;
 use App\Billing\TenantMemberCapacity;
+use App\Events\TenantDataChanged;
+use App\Events\UserAccessRevoked;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPayment;
 use App\Models\Tenant;
@@ -12,6 +14,7 @@ use App\Models\PlatformImpersonation;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
+use App\Services\RealtimeEventPublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -162,6 +165,8 @@ class PlatformAdminController extends Controller
             return User::create($validated);
         });
 
+        app(RealtimeEventPublisher::class)->publish(new TenantDataChanged($tenant->slug));
+
         return response()->json([
             'data' => $user->only(['id', 'name', 'username', 'email', 'phone', 'token_no', 'role', 'status', 'address']),
         ], 201);
@@ -187,6 +192,7 @@ class PlatformAdminController extends Controller
         } else {
             unset($validated['password']);
         }
+        $revokeAccess = ($validated['status'] ?? null) === 'inactive';
         $promotingToMember = ($validated['role'] ?? $user->role) === 'user' && $user->role !== 'user';
         if ($promotingToMember) {
             DB::transaction(function () use ($tenant, $user, $validated) {
@@ -195,6 +201,16 @@ class PlatformAdminController extends Controller
             });
         } else {
             $user->fill($validated)->save();
+        }
+
+        if ($revokeAccess) {
+            $user->tokens()->delete();
+            app(RealtimeEventPublisher::class)->publish(
+                new UserAccessRevoked((int) $user->getKey(), 'suspended'),
+                new TenantDataChanged($tenant->slug)
+            );
+        } else {
+            app(RealtimeEventPublisher::class)->publish(new TenantDataChanged($tenant->slug));
         }
 
         return response()->json([
@@ -213,6 +229,11 @@ class PlatformAdminController extends Controller
                 ->delete();
             $user->delete();
         });
+
+        app(RealtimeEventPublisher::class)->publish(
+            new UserAccessRevoked((int) $user->getKey(), 'removed'),
+            new TenantDataChanged($tenant->slug)
+        );
 
         return response()->json(['message' => 'User and linked records were deleted.']);
     }

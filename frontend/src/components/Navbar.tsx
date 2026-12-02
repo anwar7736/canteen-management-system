@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Link, NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
@@ -12,6 +12,7 @@ import {signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../utils/sidebarScroll';
 import BrowserPushToggle from './BrowserPushToggle';
 import AssistantWidget from './AssistantWidget';
+import {subscribeToAppRealtime} from '../lib/app-realtime';
 
 const primaryLinks = [
     {to: '/', label: 'Dashboard', icon: faHouse, end: true},
@@ -88,6 +89,22 @@ function NavigationBar() {
             setSigningOut(false);
         }
     };
+
+    const logoutRef = useRef(logout);
+    logoutRef.current = logout;
+
+    useEffect(() => {
+        if (!showNavigation) return;
+
+        return subscribeToAppRealtime({
+            tenantSlug: localStorage.getItem('tenant_slug'),
+            userId: localStorage.getItem('id'),
+            onTenantDataChanged: () => window.dispatchEvent(new Event('tenant-data-changed')),
+            onAccessRevoked: () => {
+                void logoutRef.current();
+            },
+        });
+    }, [showNavigation]);
 
     const openNotifications = () => {
         const userId = localStorage.getItem('id');

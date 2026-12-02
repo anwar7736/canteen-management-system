@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Events\TenantDataChanged;
+use App\Events\UserAccessRevoked;
+use App\Services\PusherConfiguration;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantFaq;
@@ -11,6 +14,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -191,6 +195,11 @@ class TenantAdminAssistantTest extends TestCase
 
     public function test_member_status_change_requires_confirmation_is_reversible_and_revokes_tokens(): void
     {
+        Event::fake([TenantDataChanged::class, UserAccessRevoked::class]);
+        $pusherConfiguration = \Mockery::mock(PusherConfiguration::class);
+        $pusherConfiguration->shouldReceive('apply')->andReturn(true);
+        $this->app->instance(PusherConfiguration::class, $pusherConfiguration);
+
         $admin = $this->createUser($this->tenant, 'admin', 'tenant-assistant-status-admin');
         $member = $this->createUser($this->tenant, 'user', 'tenant-assistant-status-member');
         $otherMember = $this->createUser($this->otherTenant, 'user', 'outside-assistant-status-member');
@@ -216,6 +225,11 @@ class TenantAdminAssistantTest extends TestCase
             ->assertJsonPath('status', 'inactive');
         $this->assertSame('inactive', $member->fresh()->status);
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->id]);
+        Event::assertDispatched(TenantDataChanged::class, fn (TenantDataChanged $event) => $event->tenantSlug === $this->tenant->slug);
+        Event::assertDispatched(
+            UserAccessRevoked::class,
+            fn (UserAccessRevoked $event) => $event->userId === (int) $member->id && $event->reason === 'suspended'
+        );
 
         $auditPayload = json_decode(
             DB::table('assistant_action_audits')->where('id', $draftId)->value('payload'),

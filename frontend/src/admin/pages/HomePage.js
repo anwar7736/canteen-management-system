@@ -31,8 +31,18 @@ class HomePage extends Component {
         if(user==null)
         {
             this.setState({redirectStatus: true});
+        } else {
+            window.addEventListener('tenant-data-changed', this.loadDashboardSummary);
         }
 
+        this.loadDashboardSummary();
+    }
+
+    componentWillUnmount() {
+        window.removeEventListener('tenant-data-changed', this.loadDashboardSummary);
+    }
+
+    loadDashboardSummary=()=>{
         Axios.get(API.AdminDashboardSummary).then((response)=>{
             if(response.status==200){
                 this.setState({

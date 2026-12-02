@@ -185,6 +185,15 @@ class PlatformIntegrationSettingsTest extends TestCase
             ]);
     }
 
+    public function test_broadcasting_configuration_is_available_without_a_tenant_context(): void
+    {
+        app(TenantContext::class)->clear();
+
+        $this->getJson('/api/broadcasting/config')
+            ->assertOk()
+            ->assertJsonStructure(['enabled', 'key', 'cluster']);
+    }
+
     public function test_platform_admin_can_return_to_environment_pusher_settings(): void
     {
         app(PusherConfiguration::class)->save('123456', 'publicKey123', 'secret-value', 'ap1', false, false);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\UserAccessRevoked;
 use App\Models\AssistantActionAudit;
 use App\Models\DailyBazarCost;
 use App\Models\DailyMealItem;
@@ -10,6 +11,7 @@ use App\Models\MealRate;
 use App\Models\TenantDeliverySetting;
 use App\Models\User;
 use App\Services\NotificationDeliveryService;
+use App\Services\RealtimeEventPublisher;
 use App\Services\TenantAdminPlatformNoticeDeliveryService;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
@@ -335,11 +337,21 @@ class TenantAdminAssistantActionController extends Controller
                 'confirmed_at' => now(),
             ]);
 
-            return ['expired' => false, 'status' => $payload['status']];
+            return [
+                'expired' => false,
+                'status' => $payload['status'],
+                'member_id' => (int) $member->getKey(),
+            ];
         });
 
         if ($result['expired']) {
             return response()->json(['message' => 'This member status draft has expired.'], 410);
+        }
+
+        if ($result['status'] === 'inactive') {
+            app(RealtimeEventPublisher::class)->publish(
+                new UserAccessRevoked($result['member_id'], 'suspended')
+            );
         }
 
         return response()->json([

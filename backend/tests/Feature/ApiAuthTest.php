@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\OTPModel;
 use App\Models\MonthlyStatement;
 use App\Models\DeliveryPartner;
+use App\Events\TenantDataChanged;
+use App\Events\UserAccessRevoked;
 use App\Models\MemberSignupVerification;
 use App\Models\Tenant;
 use App\Models\TenantSignupVerification;
@@ -16,12 +18,14 @@ use App\Models\TenantDeliverySetting;
 use App\Models\User;
 use App\Http\Controllers\OrderMealController;
 use App\Services\BrowserPushNotificationService;
+use App\Services\PusherConfiguration;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification as LaravelNotification;
 use Laravel\Sanctum\Sanctum;
 use App\Mail\VerificationMail;
@@ -41,6 +45,63 @@ class ApiAuthTest extends TestCase
         $token = $user->createToken('test', ['user'])->plainTextToken;
 
         $this->withToken($token)->getJson('/api/all_members')->assertForbidden();
+    }
+
+    public function test_inactive_tenant_member_is_blocked_even_with_a_valid_token(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Inactive Member Canteen',
+            'slug' => 'inactive-member-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        $member = $this->createUser('user', 'inactive-member');
+        $member->status = 'inactive';
+        $member->save();
+        $token = $member->createToken('inactive-member-test', ['user'])->plainTextToken;
+
+        $this->withToken($token)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/user')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Your account is inactive.');
+    }
+
+    public function test_tenant_admin_suspending_a_member_revokes_tokens_and_broadcasts_access_revocation(): void
+    {
+        Event::fake([TenantDataChanged::class, UserAccessRevoked::class]);
+        $pusherConfiguration = \Mockery::mock(PusherConfiguration::class);
+        $pusherConfiguration->shouldReceive('apply')->andReturn(true);
+        $this->app->instance(PusherConfiguration::class, $pusherConfiguration);
+
+        $tenant = Tenant::query()->firstOrFail();
+        app(TenantContext::class)->set($tenant);
+        $admin = $this->createUser('admin', 'member-suspension-admin');
+        $member = $this->createUser('user', 'member-suspension-member');
+        $memberToken = $member->createToken('member-suspension-test')->accessToken;
+        $adminToken = $admin->createToken('member-suspension-admin', ['admin'])->plainTextToken;
+
+        $this->withToken($adminToken)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->postJson('/api/edit_member', [
+                'id' => $member->id,
+                'name' => $member->name,
+                'username' => $member->username,
+                'email' => $member->email,
+                'phone' => (string) $member->phone,
+                'role' => 'user',
+                'status' => 'inactive',
+                'token_no' => $member->token_no,
+                'address' => $member->address,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $memberToken->id]);
+        Event::assertDispatched(
+            UserAccessRevoked::class,
+            fn (UserAccessRevoked $event) => $event->userId === (int) $member->id && $event->reason === 'suspended'
+        );
+        Event::assertDispatched(TenantDataChanged::class, fn (TenantDataChanged $event) => $event->tenantSlug === $tenant->slug);
     }
 
     public function test_notification_details_are_available_to_the_author_and_recipient_only(): void
@@ -992,6 +1053,11 @@ class ApiAuthTest extends TestCase
 
     public function test_platform_admin_can_create_update_and_delete_tenant_users_and_workspaces(): void
     {
+        Event::fake([TenantDataChanged::class, UserAccessRevoked::class]);
+        $pusherConfiguration = \Mockery::mock(PusherConfiguration::class);
+        $pusherConfiguration->shouldReceive('apply')->andReturn(true);
+        $this->app->instance(PusherConfiguration::class, $pusherConfiguration);
+
         $tenant = Tenant::query()->firstOrFail();
         app(TenantContext::class)->set($tenant);
         $this->createUser('user', 'tenant-count-check');
@@ -1039,6 +1105,8 @@ class ApiAuthTest extends TestCase
             ->assertJsonPath('data.username', 'platform-created-member')
             ->assertJsonMissingPath('data.password')
             ->json('data');
+        $createdUserModel = User::withoutGlobalScopes()->findOrFail($createdUser['id']);
+        $createdUserToken = $createdUserModel->createToken('platform-status-test')->accessToken;
 
         $this->withToken($token)
             ->patchJson('/api/platform/tenants/'.$tenant->id.'/users/'.$createdUser['id'], [
@@ -1046,6 +1114,11 @@ class ApiAuthTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.status', 'inactive');
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $createdUserToken->id]);
+        Event::assertDispatched(
+            UserAccessRevoked::class,
+            fn (UserAccessRevoked $event) => $event->userId === (int) $createdUser['id'] && $event->reason === 'suspended'
+        );
 
         Mail::fake();
         $this->withToken($token)

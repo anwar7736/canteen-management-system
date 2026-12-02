@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Billing\TenantMemberCapacity;
+use App\Events\UserAccessRevoked;
 use App\Mail\RegistrationMail;
 use App\Models\User;
+use App\Services\RealtimeEventPublisher;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +122,7 @@ class MemberController extends Controller
         }
 
         $member = User::findOrFail($id);
+        $wasActive = $member->status === 'active';
         $promotingToMember = $member->role !== 'user' && $validated['role'] === 'user';
         $updateMember = function () use ($member, $validated): void {
             $member->fill([
@@ -154,6 +157,15 @@ class MemberController extends Controller
             $member->save();
         }
 
+        if ($member->status === 'inactive') {
+            $member->tokens()->delete();
+            if ($wasActive) {
+                app(RealtimeEventPublisher::class)->publish(
+                    new UserAccessRevoked((int) $member->getKey(), 'suspended')
+                );
+            }
+        }
+
         return 1;
     }
 
@@ -165,11 +177,19 @@ class MemberController extends Controller
             abort(403);
         }
 
+        $member->tokens()->delete();
         if ($member->photo) {
             $this->deleteStoredPhoto($member->photo);
         }
 
-        return $member->delete();
+        $deleted = $member->delete();
+        if ($deleted) {
+            app(RealtimeEventPublisher::class)->publish(
+                new UserAccessRevoked((int) $member->getKey(), 'removed')
+            );
+        }
+
+        return $deleted;
     }
 
     private function storePhoto(Request $request, User $member): string

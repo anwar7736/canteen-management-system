@@ -19,6 +19,23 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
+Broadcast::channel('user-status.{userId}', function ($user, $userId) {
+    return (int) $user->getKey() === (int) $userId
+        && $user->status === 'active';
+});
+
+Broadcast::channel('tenant-data.{tenantSlug}', function ($user, $tenantSlug) {
+    $tenant = Tenant::query()
+        ->where('slug', $tenantSlug)
+        ->where('status', 'active')
+        ->first();
+
+    return $tenant !== null
+        && in_array($user->role, ['admin', 'user'], true)
+        && $user->status === 'active'
+        && (int) $user->tenant_id === (int) $tenant->getKey();
+});
+
 Broadcast::channel('support-conversations.{conversationId}', function ($user, $conversationId) {
     $conversation = SupportConversation::query()->find($conversationId);
     if (!$conversation) {

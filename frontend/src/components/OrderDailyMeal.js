@@ -51,12 +51,24 @@ class UserList extends React.Component{
          const user_id = localStorage.getItem('id');
          const token_no = localStorage.getItem('token_no');
          const name = localStorage.getItem('name');
+         window.addEventListener('tenant-data-changed', this.handleTenantDataChanged);
          this.setState({user_id : user_id, token_no : token_no, name: name}, () => {
              this.loadOrdersForDate(this.state.meal_given_date);
              this.loadOrdersByDateRange();
          });
          this.loadDeliveryConfig();
      }
+
+    componentWillUnmount(){
+        window.removeEventListener('tenant-data-changed', this.handleTenantDataChanged);
+    }
+
+    handleTenantDataChanged=()=>{
+        const {user_id, token_no, meal_given_date} = this.state;
+        if (!user_id || !token_no) return;
+        this.loadOrdersForDate(meal_given_date);
+        this.loadOrdersByDateRange();
+    }
 
     loadDeliveryConfig=()=>{
         Axios.get(API.GetDeliveryConfig)

@@ -115,15 +115,16 @@ class PusherConfiguration
         return $this->get();
     }
 
-    public function apply(): void
+    public function apply(): bool
     {
         $configuration = $this->get();
+        $enabled = $this->isEnabled($configuration);
         if (!$configuration['configured']) {
             config([
                 'broadcasting.default' => $this->environmentDriver,
                 'broadcasting.connections.pusher' => $this->environmentConfiguration,
             ]);
-        } elseif ($this->isEnabled($configuration)) {
+        } elseif ($enabled) {
             config([
                 'broadcasting.default' => 'pusher',
                 'broadcasting.connections.pusher' => [
@@ -142,9 +143,11 @@ class PusherConfiguration
         }
 
         Broadcast::forgetDrivers();
-        if ($this->isEnabled($configuration)) {
+        if ($enabled) {
             Broadcast::connection('pusher');
             require base_path('routes/channels.php');
         }
+
+        return $enabled;
     }
 }

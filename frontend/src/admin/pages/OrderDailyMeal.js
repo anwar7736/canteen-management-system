@@ -59,10 +59,20 @@ class OrderDailyMeal extends React.Component{
             this.setState({redirectStatus: true});
         }
 
+        window.addEventListener('tenant-data-changed', this.handleTenantDataChanged);
         this.loadMembers();
         this.loadDeliveryManagement();
          this.loadOrdersByDateRange();
      }
+
+    componentWillUnmount(){
+        window.removeEventListener('tenant-data-changed', this.handleTenantDataChanged);
+    }
+
+    handleTenantDataChanged=()=>{
+        this.loadMembers();
+        this.loadOrdersByDateRange();
+    }
 
     loadMembers=()=>{
         Axios.get(API.AllMembers)
