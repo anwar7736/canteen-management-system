@@ -93,6 +93,10 @@ async function proxyRequest(
   ].includes(routeKey) && method === 'POST';
   const isPublicTenantDirectory = routeKey === 'public/tenants' && method === 'GET';
   const isPublicLoginTenantOptions = routeKey === 'login/tenant-options' && method === 'POST';
+  // the realtime settings and the push public key are the same for everybody: the backend answers them without a tenant
+  const isTenantlessPublicSetting = method === 'GET' && (
+    routeKey === 'broadcasting/config' || routeKey === 'push/vapid-public-key'
+  );
   if (!isPublic && !isPlatformRoute && sessionToken?.role === 'platform_admin') {
     return NextResponse.json({ message: 'A tenant account is required.' }, { status: 403 });
   }
@@ -136,7 +140,7 @@ async function proxyRequest(
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
     );
   }
-  if (!isPlatformRoute && !isTenantRegistration && !isTenantSignupVerification && !isMemberSignup && !isPublicTenantDirectory && !isPublicLoginTenantOptions && !tenantSlug) {
+  if (!isPlatformRoute && !isTenantRegistration && !isTenantSignupVerification && !isMemberSignup && !isPublicTenantDirectory && !isPublicLoginTenantOptions && !isTenantlessPublicSetting && !tenantSlug) {
     return NextResponse.json(
       { message: 'A tenant slug is required.' },
       { status: 400, headers: { 'Cache-Control': 'no-store' } }
