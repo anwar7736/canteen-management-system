@@ -623,7 +623,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
     <section className="platform-page">
       <div>
         <Link href="/platform/tenants" className="text-sm font-bold text-emerald-700 hover:text-emerald-800">← Back to tenants</Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="tenant-workspace-heading mt-3 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mt-3 text-xs font-bold uppercase tracking-[.14em] text-emerald-700">Tenant workspace</p>
             <h1 className="mt-1 text-3xl font-extrabold">{tenant.name}</h1>

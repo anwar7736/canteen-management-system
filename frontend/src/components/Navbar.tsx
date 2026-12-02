@@ -76,7 +76,7 @@ function NavigationBar() {
             }
             await signOut({redirect: false});
             [
-                'demo_preview', 'login', 'id', 'name', 'token_no', 'username', 'email', 'phone',
+                'demo_preview', 'login', 'id', 'name', 'token_no', 'username', 'email', 'phone', 'tenant_slug',
                 'photo', 'address', 'user', 'pass',
             ].forEach((key) => localStorage.removeItem(key));
             window.dispatchEvent(new Event('demo-preview-ended'));

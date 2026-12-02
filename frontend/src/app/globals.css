@@ -647,6 +647,20 @@ html.dark .auth-error {
   flex: 0 0 auto;
 }
 
+.browser-push-toggle {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.browser-push-toggle [role="alert"] {
+  max-width: clamp(144px, 30vw, 224px);
+  overflow-wrap: anywhere;
+}
+
 .user-page-main {
   display: flex;
   min-height: 100vh;
@@ -1689,7 +1703,7 @@ a:focus-visible {
   body.printing-customer-token .customer-token-print {
     display: block !important;
     position: absolute !important;
-    top: 0;
+    top: 10mm;
     left: 10mm;
     width: 85.6mm !important;
     height: 54mm !important;
@@ -2393,6 +2407,10 @@ body {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
+}
+
+.platform-page .tenant-workspace-heading {
+  width: min(100%, 760px);
 }
 
 .platform-hero {

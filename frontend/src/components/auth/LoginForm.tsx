@@ -116,12 +116,12 @@ export default function LoginForm({ role }: { role: LoginRole }) {
       return;
     }
 
+    localStorage.setItem('tenant_slug', tenantSlug);
     if (isAdmin) {
       localStorage.setItem('login', username.trim());
       localStorage.setItem('id', user.id);
       localStorage.setItem('email', user.email || '');
       localStorage.setItem('phone', user.phone || '');
-      localStorage.setItem('tenant_slug', tenantSlug);
     } else {
       localStorage.setItem('login', 'true');
       localStorage.setItem('id', user.id);

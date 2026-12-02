@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBell, faBellSlash } from '@fortawesome/free-solid-svg-icons';
+import { useSession } from 'next-auth/react';
 
 type Panel = 'member' | 'admin' | 'platform';
 
@@ -16,11 +17,16 @@ function apiPath(panel: Panel): string {
   return '/api/backend/push/subscription';
 }
 
-async function requestJson(path: string, method: string, body?: object) {
+async function requestJson(
+  path: string,
+  method: string,
+  body?: object,
+  sessionTenantSlug?: string
+) {
   const tenantMatch = window.location.pathname.match(/^\/t\/([^/]+)/);
   const tenantSlug = tenantMatch
     ? decodeURIComponent(tenantMatch[1])
-    : window.localStorage.getItem('tenant_slug');
+    : sessionTenantSlug || window.localStorage.getItem('tenant_slug');
   const tenantHeader = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
   const response = await fetch(path, {
     method,
@@ -56,12 +62,14 @@ function decodeVapidKey(value: string): ArrayBuffer {
 }
 
 export default function BrowserPushToggle({ panel }: Props) {
+  const { data: session, status: sessionStatus } = useSession();
   const [enabled, setEnabled] = useState(false);
   const [supported, setSupported] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [vapidPublicKey, setVapidPublicKey] = useState('');
   const basePath = apiPath(panel);
+  const sessionTenantSlug = panel === 'platform' ? undefined : session?.user?.tenantSlug;
 
   useEffect(() => {
     let active = true;
@@ -71,9 +79,20 @@ export default function BrowserPushToggle({ panel }: Props) {
         active = false;
       };
     }
+    if (sessionStatus === 'loading') {
+      return () => {
+        active = false;
+      };
+    }
 
     const loadStatus = async () => {
-      const keyResponse = await requestJson('/api/backend/push/vapid-public-key', 'GET');
+      setError('');
+      const keyResponse = await requestJson(
+        '/api/backend/push/vapid-public-key',
+        'GET',
+        undefined,
+        sessionTenantSlug
+      );
       if (typeof keyResponse.publicKey !== 'string' || !keyResponse.publicKey) {
         throw new Error('Browser notifications are not configured on the server.');
       }
@@ -83,9 +102,12 @@ export default function BrowserPushToggle({ panel }: Props) {
       const subscription = await registration?.pushManager.getSubscription();
       if (!subscription) return;
 
-      const result = await requestJson(`${basePath}/status`, 'POST', {
-        endpoint: subscription.endpoint,
-      });
+      const result = await requestJson(
+        `${basePath}/status`,
+        'POST',
+        { endpoint: subscription.endpoint },
+        sessionTenantSlug
+      );
       if (active) setEnabled(result.enabled === true);
     };
 
@@ -98,7 +120,7 @@ export default function BrowserPushToggle({ panel }: Props) {
     return () => {
       active = false;
     };
-  }, [basePath]);
+  }, [basePath, sessionStatus, sessionTenantSlug]);
 
   async function toggleNotifications() {
     setBusy(true);
@@ -113,7 +135,12 @@ export default function BrowserPushToggle({ panel }: Props) {
         const registration = await navigator.serviceWorker.getRegistration();
         const existingSubscription = await registration?.pushManager.getSubscription();
         if (existingSubscription) {
-          await requestJson(basePath, 'DELETE', { endpoint: existingSubscription.endpoint });
+          await requestJson(
+            basePath,
+            'DELETE',
+            { endpoint: existingSubscription.endpoint },
+            sessionTenantSlug
+          );
           await existingSubscription.unsubscribe();
         }
         setEnabled(false);
@@ -147,11 +174,16 @@ export default function BrowserPushToggle({ panel }: Props) {
         throw new Error('The browser returned an incomplete notification subscription.');
       }
 
-      await requestJson(basePath, 'POST', {
-        endpoint: json.endpoint,
-        keys: json.keys,
-        contentEncoding: 'aes128gcm',
-      });
+      await requestJson(
+        basePath,
+        'POST',
+        {
+          endpoint: json.endpoint,
+          keys: json.keys,
+          contentEncoding: 'aes128gcm',
+        },
+        sessionTenantSlug
+      );
       setEnabled(true);
     } catch (toggleError: unknown) {
       setError(toggleError instanceof Error ? toggleError.message : 'Could not update browser notification settings.');
@@ -169,7 +201,7 @@ export default function BrowserPushToggle({ panel }: Props) {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="browser-push-toggle">
       <button
         type="button"
         onClick={toggleNotifications}
@@ -180,7 +212,7 @@ export default function BrowserPushToggle({ panel }: Props) {
         <FontAwesomeIcon icon={enabled ? faBellSlash : faBell} aria-hidden="true" />
         <span>{busy ? 'Updating…' : enabled ? 'Disable alerts' : 'Enable alerts'}</span>
       </button>
-      {error && <span role="alert" className="max-w-56 text-xs text-rose-600">{error}</span>}
+      {error && <span role="alert" className="text-xs text-rose-600">{error}</span>}
     </div>
   );
 }
