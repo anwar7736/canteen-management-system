@@ -1,10 +1,10 @@
 import React, {Component} from 'react';
 import cogoToast from '../utils/cogoToast';
 import API from '../api/API';
-import {Link} from 'react-router-dom';
+import {Link, useNavigate} from 'react-router-dom';
 import Axios from 'axios';
 
-class AdminNotification extends React.Component{
+class AdminNotificationContent extends React.Component{
 	state = {
 		user_id : '',
 		notification_list : [],
@@ -21,22 +21,27 @@ class AdminNotification extends React.Component{
 		 })
 	}
 
-	changeStatus=(id)=>{
+	changeStatus=async (id)=>{
 		const {user_id} = this.state;
 		const notification_id = id;
-		Axios.get(API.SetReadStatus + "/" + user_id + "/" + notification_id)
-		 .then(()=>{
-			this.setState(({notification_list}) => ({
-					notification_list: notification_list.map(notification =>
-						notification.notification_id === id ? {...notification, status: 'Read'} : notification
-					),
-				}));
-		 })
-		 .catch(err=>{
-		 	cogoToast.error('Something went wrong!');
-		 })
-
+		await Axios.get(API.SetReadStatus + "/" + user_id + "/" + notification_id);
+		this.setState(({notification_list}) => ({
+			notification_list: notification_list.map(notification =>
+				notification.notification_id === id ? {...notification, status: 'Read'} : notification
+			),
+		}));
 	}
+
+	openNotification=async (event, id)=>{
+		event.preventDefault();
+		try {
+			await this.changeStatus(id);
+		} catch (error) {
+			cogoToast.error('Could not mark the notification as read.');
+		}
+		this.props.navigate(`/notification/${id}`, {state: {backTo: '/admin_notification'}});
+	}
+
 	render(){
 		const {notification_list} = this.state;
 		const notification_item = notification_list.map((notification)=>{
@@ -49,7 +54,7 @@ class AdminNotification extends React.Component{
 								}}
 								state={{backTo: '/admin_notification'}}
 								className="notification-list-link"
-								onClick={() => this.changeStatus(notification.notification_id)}
+								onClick={(event) => this.openNotification(event, notification.notification_id)}
 							>
 								<div className="card">
 									<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
@@ -75,4 +80,8 @@ class AdminNotification extends React.Component{
 			);
 	}
 }
-export default AdminNotification;
+
+export default function AdminNotification() {
+	const navigate = useNavigate();
+	return <AdminNotificationContent navigate={navigate}/>;
+}

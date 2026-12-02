@@ -121,7 +121,7 @@ class Profile extends Component {
         return (
             <Fragment>
                 <div className="container card mt-4 col-lg-5 col-md-5 col-sm-8 col-xs-12 animated zoomIn">
-                        <Form className="profile-form" onSubmit={this.onUpdateProfile}>
+                        <Form noValidate className="profile-form" onSubmit={this.onUpdateProfile}>
                                 <h5 className="text-success text-center m-4"><b>YOUR PROFILE</b></h5><hr/>
                           <Form.Group className="mb-3" controlId="formBasicPassword">
                             <Form.Label>Your Name</Form.Label>

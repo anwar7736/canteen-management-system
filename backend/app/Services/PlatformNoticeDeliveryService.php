@@ -16,7 +16,7 @@ class PlatformNoticeDeliveryService
             ->whereIn('id', $tenantIds)
             ->where('status', 'active')
             ->orderBy('id')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'slug']);
         if ($tenants->count() !== count($tenantIds)) {
             throw ValidationException::withMessages([
                 'tenant_ids' => ['One or more selected workspaces are no longer active. Review the audience and try again.'],
@@ -40,7 +40,7 @@ class PlatformNoticeDeliveryService
         }
 
         $createdAt = now('Asia/Dhaka');
-        $notificationIds = [];
+        $notificationPushTargets = [];
         $recipientCount = 0;
         foreach ($tenants as $tenant) {
             $admins = $adminsByTenant->get($tenant->getKey());
@@ -53,7 +53,10 @@ class PlatformNoticeDeliveryService
                 'create_date' => $createdAt->toDateString(),
                 'create_time' => $createdAt->format('H:i:s'),
             ]);
-            $notificationIds[] = $notificationId;
+            $notificationPushTargets[] = [
+                'notification_id' => $notificationId,
+                'url' => '/t/'.rawurlencode($tenant->slug).'/admin/notification',
+            ];
             $recipientCount += $admins->count();
 
             foreach ($admins->chunk(500) as $adminChunk) {
@@ -70,11 +73,11 @@ class PlatformNoticeDeliveryService
             }
         }
 
-        DB::afterCommit(function () use ($notificationIds, $title, $body) {
-            foreach ($notificationIds as $notificationId) {
+        DB::afterCommit(function () use ($notificationPushTargets, $title, $body) {
+            foreach ($notificationPushTargets as $target) {
                 app(BrowserPushNotificationService::class)->sendToNotificationRecipients(
-                    $notificationId,
-                    ['title' => $title, 'body' => $body, 'url' => '/admin/notification']
+                    $target['notification_id'],
+                    ['title' => $title, 'body' => $body, 'url' => $target['url']]
                 );
             }
         });

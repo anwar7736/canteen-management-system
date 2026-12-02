@@ -4,7 +4,7 @@ import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faCartShopping, faChartLine,
     faChevronRight, faCoins, faEnvelope, faGear, faHouse,
-    faKey, faPowerOff, faUserGroup, faCreditCard, faTruck, faLifeRing,
+    faKey, faPowerOff, faUserGroup, faCreditCard, faTruck, faLifeRing, faComments,
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
 import API from './../api/api';
@@ -20,6 +20,7 @@ const navigation = [
     {to: '/admin/daily_meal_item', label: 'Meal menu', icon: faBookOpen},
     {to: '/admin/send_notification', label: 'Messages', icon: faEnvelope},
     {to: '/admin/support', label: 'Platform support', icon: faLifeRing},
+    {to: '/admin/member-chats', label: 'Member chats', icon: faComments},
     {to: '/admin/faqs', label: 'FAQs', icon: faBookOpen},
     {to: '/admin/make_payment', label: 'Payments', icon: faCartShopping},
     {to: '/admin/order_daily_meal', label: 'Meal orders', icon: faChevronRight},
@@ -35,6 +36,7 @@ class SideBar extends Component {
         this.state = {
             sideNav: false,
             redirectStatus: false,
+            signingOut: false,
             countLatest: '',
             user_id: '',
             shopLogo: '',
@@ -82,14 +84,21 @@ class SideBar extends Component {
     toggleSideNav = () => this.setState((state) => ({sideNav: !state.sideNav}));
 
     Logout = async () => {
+        if (this.state.signingOut) return;
+        this.setState({signingOut: true});
         try {
-            await Axios.post(API.Logout);
+            try {
+                await Axios.post(API.Logout);
+            } catch (error) {
+                console.error('Unable to revoke API session:', error);
+            }
+            await signOut({redirect: false});
+            ['id', 'email', 'login', 'phone', 'tenant_slug'].forEach((key) => localStorage.removeItem(key));
+            this.setState({redirectStatus: true});
         } catch (error) {
-            console.error('Unable to revoke API session:', error);
+            console.error('Unable to sign out:', error);
+            this.setState({signingOut: false});
         }
-        await signOut({redirect: false});
-        ['id', 'email', 'login', 'phone', 'tenant_slug'].forEach((key) => localStorage.removeItem(key));
-        this.setState({redirectStatus: true});
     };
 
     changeLatest = () => {
@@ -103,7 +112,7 @@ class SideBar extends Component {
     };
 
     render() {
-        const {countLatest, sideNav, redirectStatus, shopLogo} = this.state;
+        const {countLatest, sideNav, redirectStatus, shopLogo, signingOut} = this.state;
         const isAuthenticated = Boolean(localStorage.getItem('login'));
         const shopName = localStorage.getItem('shop_name') || 'Canteen workspace';
 
@@ -207,12 +216,13 @@ class SideBar extends Component {
                     </div>
                     <button
                         type="button"
-                        className="platform-signout admin-topbar-signout"
+                        className="platform-signout admin-topbar-signout disabled:opacity-60"
                         onClick={this.Logout}
-                        aria-label="Sign out"
+                        disabled={signingOut}
+                        aria-label={signingOut ? 'Signing out' : 'Sign out'}
                     >
                         <FontAwesomeIcon icon={faPowerOff} aria-hidden="true"/>
-                        <span className="topbar-signout-label">Sign out</span>
+                        <span className="topbar-signout-label">{signingOut ? 'Signing out…' : 'Sign out'}</span>
                     </button>
                 </header>
                 <main className="admin-app-main">{this.props.children}</main>

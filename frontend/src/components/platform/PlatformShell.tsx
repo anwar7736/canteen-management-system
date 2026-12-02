@@ -14,6 +14,7 @@ import {
   faHouse,
   faLayerGroup,
   faPowerOff,
+  faSliders,
 } from '@fortawesome/free-solid-svg-icons';
 import { rememberSidebarScroll, restoreSidebarScroll } from '../../utils/sidebarScroll';
 import BrowserPushToggle from '../BrowserPushToggle';
@@ -21,39 +22,39 @@ import AssistantWidget from '../AssistantWidget';
 
 const navigation = [
   { href: '/platform', label: 'Overview', icon: faHouse },
-  { href: '/platform#canteens', label: 'Canteens', icon: faBuilding },
-  { href: '/platform#plans', label: 'Plans', icon: faLayerGroup },
+  { href: '/platform/tenants', label: 'Tenants', icon: faBuilding },
+  { href: '/platform/plans', label: 'Plans', icon: faLayerGroup },
   { href: '/platform/payments', label: 'Payments', icon: faCreditCard },
   { href: '/platform/notifications', label: 'Notifications', icon: faBell },
   { href: '/platform/support', label: 'Support inbox', icon: faLifeRing },
+  { href: '/platform/settings', label: 'Settings', icon: faSliders },
 ];
 
 export default function PlatformShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [hash, setHash] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     restoreSidebarScroll();
   }, [pathname]);
 
-  useEffect(() => {
-    const updateHash = () => setHash(window.location.hash);
-    updateHash();
-    window.addEventListener('hashchange', updateHash);
-    return () => window.removeEventListener('hashchange', updateHash);
-  }, []);
-
   function isActive(href: string) {
-    if (href === '/platform/payments' || href === '/platform/notifications' || href === '/platform/support') return pathname === href;
-    if (href === '/platform') return pathname === href && !hash;
-    return pathname === '/platform' && hash === href.slice('/platform'.length);
+    if (href !== '/platform') return pathname === href || pathname.startsWith(`${href}/`);
+    return pathname === href;
   }
 
   async function handleSignOut() {
-    await signOut({ redirect: false });
-    router.replace('/platform/login');
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut({ redirect: false });
+      router.replace('/platform/login');
+    } catch (error) {
+      console.error('Unable to sign out:', error);
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -114,11 +115,13 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
         <BrowserPushToggle panel="platform" />
         <button
           type="button"
-          className="platform-signout ml-auto"
+          className="platform-signout ml-auto disabled:opacity-60"
           onClick={handleSignOut}
+          disabled={signingOut}
+          aria-label={signingOut ? 'Signing out' : 'Sign out'}
         >
           <FontAwesomeIcon icon={faPowerOff} aria-hidden="true" />
-          <span>Sign out</span>
+          <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
         </button>
       </header>
 

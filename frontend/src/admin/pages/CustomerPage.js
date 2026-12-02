@@ -11,6 +11,8 @@ import Select2Field from '../../components/Select2Field';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import PasswordField from '../../components/PasswordField';
 import TokenCard from '../../components/TokenCard';
+import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
+import {faPenToSquare, faTrashCan} from '@fortawesome/free-solid-svg-icons';
 class CustomerPage extends Component {
 	constructor(){
 		super()
@@ -283,10 +285,16 @@ class CustomerPage extends Component {
             name: 'Actions',
             selector: row => row.id,
             sortable: false,
+            width: '104px',
+            minWidth: '104px',
             cell: row => (
-                <div className="customer-row-actions">
-                    <button type="button" className="btn btn-sm btn-outline-primary" onClick={()=>this.setState({selectedID: row.id}, ()=>this.modalOpen('Update'))}>Edit</button>
-                    <button type="button" className="btn btn-sm btn-outline-danger" onClick={()=>this.deleteMember(row.id)} disabled={this.state.deleting}>Delete</button>
+                <div className="table-action-group">
+                    <button type="button" className="table-action-button table-action-success" title="Edit member" aria-label="Edit member" onClick={()=>this.setState({selectedID: row.id}, ()=>this.modalOpen('Update'))}>
+                        <FontAwesomeIcon icon={faPenToSquare} aria-hidden="true" />
+                    </button>
+                    <button type="button" className="table-action-button table-action-danger" title="Delete member" aria-label="Delete member" onClick={()=>this.deleteMember(row.id)} disabled={this.state.deleting}>
+                        <FontAwesomeIcon icon={faTrashCan} aria-hidden="true" />
+                    </button>
                 </div>
             ),
          },
@@ -343,7 +351,7 @@ class CustomerPage extends Component {
                             <h5 className="text-danger">{this.state.headerTitle}</h5>
                         </Modal.Header>
                         <Modal.Body>
-                            <Form onSubmit={this.SubmitForm}>
+                            <Form noValidate onSubmit={this.SubmitForm}>
                                 <Form.Group >
                                     <Form.Label>Name </Form.Label>
                                     <Form.Control value={name} isInvalid={Boolean(this.state.errors.name)} aria-invalid={Boolean(this.state.errors.name)} onChange={(e)=>this.setState({name : e.target.value, errors: {...this.state.errors, name: ''}, formError: ''})} type="text" placeholder="Member Name..." />

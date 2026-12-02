@@ -131,11 +131,14 @@ class DeliveryManagement extends Component {
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
+                width: '72px',
+                minWidth: '72px',
                 cell: (partner) => (
                     <button
                         type="button"
-                        className="btn btn-sm text-success"
+                        className="table-action-button table-action-success"
                         onClick={() => this.openPartnerModal(partner)}
+                        title={`Edit ${partner.name}`}
                         aria-label={`Edit ${partner.name}`}
                     >
                         <i className="fa fa-edit"/>
@@ -154,7 +157,7 @@ class DeliveryManagement extends Component {
                         </p>
                         <Card className="mb-4">
                             <Card.Body>
-                                <Form onSubmit={this.saveDefaultCharge}>
+                                <Form noValidate onSubmit={this.saveDefaultCharge}>
                                     <Form.Group className="mb-3" controlId="default-delivery-charge">
                                         <Form.Label><b>Default delivery charge (TK)</b></Form.Label>
                                         <Form.Control
@@ -211,7 +214,7 @@ class DeliveryManagement extends Component {
                     </div>
 
                     <Modal centered show={this.state.showPartnerModal} onHide={this.closePartnerModal}>
-                        <Form onSubmit={this.savePartner}>
+                        <Form noValidate onSubmit={this.savePartner}>
                             <Modal.Header closeButton>
                                 <Modal.Title>{this.state.editingPartnerId ? 'Edit delivery partner' : 'Add delivery partner'}</Modal.Title>
                             </Modal.Header>

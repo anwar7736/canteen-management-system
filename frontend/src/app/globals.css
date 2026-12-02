@@ -873,11 +873,12 @@ html.dark .auth-error {
 }
 
 .token-page-heading {
+  width: min(100%, 720px);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 18px;
-  margin-bottom: 20px;
+  margin: 0 auto 20px;
 }
 
 .token-page-heading h1 {
@@ -1646,7 +1647,7 @@ a:focus-visible {
     display: block !important;
     position: absolute !important;
     top: 0;
-    left: 0;
+    left: 10mm;
     width: 85.6mm !important;
     height: 54mm !important;
     margin: 0 !important;
@@ -1663,6 +1664,10 @@ a:focus-visible {
   .user-page-main {
     margin: 0 !important;
     padding: 0 !important;
+  }
+
+  .token-page {
+    padding-top: 10mm !important;
   }
 
   .token-card {
@@ -2610,11 +2615,71 @@ body {
   color: #fda4af !important;
 }
 
-.customer-row-actions {
-  display: flex;
-  flex-wrap: wrap;
+.table-action-group {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.table-action-button {
+  box-sizing: border-box;
+  display: inline-flex !important;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 9px !important;
+  background: var(--surface) !important;
+  color: var(--text-secondary);
+  line-height: 1;
+  text-decoration: none;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.table-action-button:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-strong) !important;
+  background: var(--surface-muted) !important;
+  color: var(--accent-strong) !important;
+}
+
+.table-action-button.table-action-success:hover {
+  color: #047857 !important;
+}
+
+.table-action-button.table-action-danger:hover {
+  color: #b91c1c !important;
+}
+
+.table-action-button.table-action-warning:hover {
+  color: #92400e !important;
+}
+
+.table-action-button.table-action-success {
+  color: #198754 !important;
+}
+
+.table-action-button.table-action-danger {
+  color: #dc3545 !important;
+}
+
+.table-action-button.table-action-warning {
+  color: #b45309 !important;
+}
+
+.table-action-button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.table-action-button:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 
 .responsive-data-toolbar {

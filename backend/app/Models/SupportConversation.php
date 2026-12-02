@@ -10,6 +10,7 @@ class SupportConversation extends Model
 {
     protected $fillable = [
         'tenant_id',
+        'conversation_type',
         'created_by_id',
         'subject',
         'status',

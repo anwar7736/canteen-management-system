@@ -22,6 +22,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification as LaravelNotification;
 use Laravel\Sanctum\Sanctum;
 use App\Mail\VerificationMail;
 use App\Mail\TenantSignupVerificationMail;
@@ -182,6 +183,61 @@ class ApiAuthTest extends TestCase
         $this->assertSame(200, $adminInboxResponse->status(), $adminInboxResponse->getContent());
         $adminInboxResponse
             ->assertJsonPath('0.msg_title', 'Meal question');
+    }
+
+    public function test_admin_email_notifications_are_available_in_the_member_inbox(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Email Notification Canteen',
+            'slug' => 'email-notification-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        $admin = $this->createUser('admin', 'email-notification-admin');
+        $member = $this->createUser('user', 'email-notification-member');
+        $plan = SubscriptionPlan::create([
+            'name' => 'Email Notification Plan',
+            'slug' => 'email-notification-plan',
+            'price' => 100,
+            'currency' => 'BDT',
+            'interval' => 'monthly',
+            'trial_days' => 0,
+            'active' => true,
+        ]);
+        TenantSubscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
+        LaravelNotification::fake();
+        $adminToken = $admin->createToken('email-notification-admin-test', ['admin'])->plainTextToken;
+
+        $this->withToken($adminToken)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->postJson('/api/SendEmailNotification', [
+                'receivers' => 'ForAllUser',
+                'msg_title' => 'Kitchen update',
+                'msg_body' => 'The kitchen will close early today.',
+            ])
+            ->assertOk()
+            ->assertContent('1');
+
+        $notification = DB::table('notifications')->sole();
+        $this->assertSame($admin->id, (int) $notification->author_id);
+        $this->assertSame('Kitchen update', $notification->msg_title);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $tenant->id,
+            'notification_id' => $notification->id,
+            'user_id' => $member->id,
+            'status' => 'Latest',
+        ]);
+
+        Sanctum::actingAs($member, ['user']);
+        $this->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/GetAdminNotificationByUser/'.$member->id)
+            ->assertOk()
+            ->assertJsonPath('0.notification_id', $notification->id)
+            ->assertJsonPath('0.msg_title', 'Kitchen update');
     }
 
     public function test_tenant_admin_and_platform_admin_can_reply_in_a_scoped_support_thread(): void

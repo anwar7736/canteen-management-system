@@ -424,16 +424,18 @@ class OrderDailyMeal extends React.Component{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
+                width: '104px',
+                minWidth: '104px',
                 cell: row => (
-                   <div className="d-flex align-items-center gap-1">
-                       <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit meal order">
+                   <div className="table-action-group">
+                       <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
                            <i className="fa fa-edit"/>
                        </button>
                        <button type="button" onClick={async()=>{
                            if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
                                this.deleteIconOnClick(row.id);
                            }
-                       }} className="btn btn-sm text-danger" aria-label="Delete meal order">
+                       }} className="table-action-button table-action-danger" title="Delete meal order" aria-label="Delete meal order">
                            <i className="fa fa-trash-alt"/>
                        </button>
                    </div>

@@ -34,6 +34,8 @@ class API {
 	static PlatformAssistantStatusTenants = this.baseURL + "platform/assistant/status-tenants";
 	static PlatformAssistantNoticeDraft = this.baseURL + "platform/assistant/notices/drafts";
 	static PlatformAssistantTenantStatusDraft = this.baseURL + "platform/assistant/tenant-status/drafts";
+	static MemberSupportConversations = this.baseURL + "user/support/conversations";
+	static TenantMemberConversations = this.baseURL + "tenant/member-conversations";
 	static Logout   = this.baseURL + "logout";
 	static GetUserProfile   = this.baseURL + "GetUserProfile";
 	static GetShopName   = this.baseURL + "GetPublicProfileInfo";

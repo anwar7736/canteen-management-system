@@ -18,6 +18,7 @@ import MyTokenPage from '../legacy-pages/MyTokenPage';
 import NotificationDetailPage from '../legacy-pages/NotificationDetailPage';
 import MonthlyReportPage from '../legacy-pages/MonthlyReportPage';
 import SecurityPage from '../legacy-pages/SecurityPage';
+import SupportChatPage from '../legacy-pages/SupportChatPage';
 import AdminPanel from '../admin/AdminPanel';
 
 
@@ -36,6 +37,7 @@ function AppRoutes() {
       <Route path="/user_profile" element={<ProfilePage />} />
       <Route path="/dailyMealItem" element={<DailyMealItemPage />} />
       <Route path="/send_message" element={<SendMessagePage />} />
+      <Route path="/support_chat" element={<SupportChatPage />} />
       <Route path="/admin_notification" element={<AdminNotificationPage />} />
       <Route path="/all_notification" element={<MyNotificationPage />} />
       <Route path="/notification/:notificationId" element={<NotificationDetailPage />} />

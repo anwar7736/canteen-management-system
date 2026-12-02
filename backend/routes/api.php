@@ -12,6 +12,7 @@ use App\Http\Controllers\MemberPaymentDiagnosticController;
 use App\Http\Controllers\MemberReportController;
 use App\Http\Controllers\PlatformAdminAssistantController;
 use App\Http\Controllers\PlatformAdminNotificationController;
+use App\Http\Controllers\PlatformIntegrationSettingsController;
 use App\Http\Controllers\TenantAdminAssistantController;
 use App\Http\Controllers\TenantAdminAssistantActionController;
 use App\Http\Controllers\TenantAdminPaymentDiagnosticController;
@@ -35,6 +36,8 @@ use App\Http\Controllers\TenantRegistrationController;
 use App\Http\Controllers\TenantFaqController;
 use App\Http\Controllers\TenantSignupVerificationController;
 use App\Http\Controllers\TwoFactorAuthenticationController;
+use App\Http\Middleware\ApplyPlatformBroadcastSettings;
+use App\Services\PusherConfiguration;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +56,11 @@ Route::middleware('throttle:10,1')->prefix('tenant/register')->group(function ()
 Route::middleware('throttle:60,1')->get('/public/tenants', [PublicTenantController::class, 'index']);
 Route::middleware('throttle:60,1')
     ->get('/push/vapid-public-key', [PushSubscriptionController::class, 'vapidPublicKey']);
+Route::middleware('throttle:60,1')->get('/broadcasting/config', function (PusherConfiguration $configuration) {
+    return response()
+        ->json($configuration->publicClientConfiguration())
+        ->header('Cache-Control', 'no-store');
+});
 Route::middleware('throttle:10,1')->prefix('member/register')->group(function () {
     Route::post('/send-otp', [MemberRegistrationController::class, 'sendVerificationCode']);
     Route::post('/resend-otp', [MemberRegistrationController::class, 'sendVerificationCode']);
@@ -65,6 +73,14 @@ Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->
     Route::post('/notifications/{notificationId}/read', [PlatformAdminNotificationController::class, 'markRead'])
         ->middleware('throttle:30,1');
     Route::post('/assistant/message', [PlatformAdminAssistantController::class, 'message'])
+        ->middleware('throttle:10,1');
+    Route::get('/settings/assistant-webhook', [PlatformIntegrationSettingsController::class, 'show']);
+    Route::put('/settings/assistant-webhook', [PlatformIntegrationSettingsController::class, 'update'])
+        ->middleware('throttle:10,1');
+    Route::post('/settings/assistant-webhook/test', [PlatformIntegrationSettingsController::class, 'testWebhook'])
+        ->middleware('throttle:5,1');
+    Route::get('/settings/pusher', [PlatformIntegrationSettingsController::class, 'showPusher']);
+    Route::put('/settings/pusher', [PlatformIntegrationSettingsController::class, 'updatePusher'])
         ->middleware('throttle:10,1');
     Route::get('/assistant/notice-tenants', [PlatformAdminAssistantController::class, 'noticeTenants']);
     Route::get('/assistant/status-tenants', [PlatformAdminAssistantController::class, 'statusTenants']);
@@ -95,9 +111,13 @@ Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->
     Route::post('/impersonations', [PlatformAdminController::class, 'startImpersonation'])->middleware('throttle:10,1');
     Route::post('/impersonations/{impersonation}/end', [PlatformAdminController::class, 'endImpersonation']);
     Route::get('/payments', [PlatformAdminController::class, 'payments']);
-    Route::get('/support/conversations', [SupportMessageController::class, 'platformIndex']);
-    Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'platformShow']);
-    Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'platformReply']);
+    Route::middleware(ApplyPlatformBroadcastSettings::class)->group(function () {
+        Route::get('/support/conversations', [SupportMessageController::class, 'platformIndex']);
+        Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'platformShow']);
+        Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'platformReply']);
+        Route::post('/support/conversations/{conversationId}/typing', [SupportMessageController::class, 'platformTyping'])
+            ->middleware('throttle:60,1');
+    });
     Route::get('/plans', [PlatformAdminController::class, 'plans']);
     Route::post('/plans', [PlatformAdminController::class, 'savePlan']);
     Route::put('/plans/{plan}', [PlatformAdminController::class, 'savePlan']);
@@ -187,6 +207,19 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'owned.api'])->group(functio
     Route::get('/SetReadStatus/{user_id}/{notification_id}', [NotificationController::class, 'SetReadStatus']);
 });
 
+Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:user', 'owned.api'])
+    ->middleware(ApplyPlatformBroadcastSettings::class)
+    ->prefix('user/support/conversations')
+    ->group(function () {
+        Route::get('/', [SupportMessageController::class, 'memberIndex']);
+        Route::post('/', [SupportMessageController::class, 'memberCreate'])->middleware('throttle:10,1');
+        Route::get('/{conversationId}', [SupportMessageController::class, 'memberShow']);
+        Route::post('/{conversationId}/messages', [SupportMessageController::class, 'memberReply'])
+            ->middleware('throttle:30,1');
+        Route::post('/{conversationId}/typing', [SupportMessageController::class, 'memberTyping'])
+            ->middleware('throttle:60,1');
+    });
+
 Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tenant')->group(function () {
     Route::post('/push/subscription/status', [PushSubscriptionController::class, 'status'])->middleware('throttle:60,1');
     Route::post('/push/subscription', [PushSubscriptionController::class, 'subscribe'])->middleware('throttle:20,1');
@@ -194,10 +227,20 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
     Route::get('/plans', [SubscriptionController::class, 'plans']);
     Route::get('/subscription', [SubscriptionController::class, 'current']);
     Route::post('/subscription/checkout', [SubscriptionController::class, 'checkout'])->middleware('throttle:10,1');
-    Route::get('/support/conversations', [SupportMessageController::class, 'tenantIndex']);
-    Route::post('/support/conversations', [SupportMessageController::class, 'create']);
-    Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'tenantShow']);
-    Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'tenantReply']);
+    Route::middleware(ApplyPlatformBroadcastSettings::class)->group(function () {
+        Route::get('/support/conversations', [SupportMessageController::class, 'tenantIndex']);
+        Route::post('/support/conversations', [SupportMessageController::class, 'create']);
+        Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'tenantShow']);
+        Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'tenantReply']);
+        Route::post('/support/conversations/{conversationId}/typing', [SupportMessageController::class, 'tenantTyping'])
+            ->middleware('throttle:60,1');
+        Route::get('/member-conversations', [SupportMessageController::class, 'memberAdminIndex']);
+        Route::get('/member-conversations/{conversationId}', [SupportMessageController::class, 'memberAdminShow']);
+        Route::post('/member-conversations/{conversationId}/messages', [SupportMessageController::class, 'memberAdminReply'])
+            ->middleware('throttle:30,1');
+        Route::post('/member-conversations/{conversationId}/typing', [SupportMessageController::class, 'memberAdminTyping'])
+            ->middleware('throttle:60,1');
+    });
 });
 
 Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:admin'])->group(function () {

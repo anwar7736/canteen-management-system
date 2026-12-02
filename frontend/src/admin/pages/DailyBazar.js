@@ -229,16 +229,18 @@ class DailyBazar extends React.Component{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
+                width: '104px',
+                minWidth: '104px',
                 cell: row => (
-                    <div className="d-flex align-items-center gap-1">
-                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit market cost">
+                    <div className="table-action-group">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit market cost" aria-label="Edit market cost">
                             <i className="fa fa-edit"/>
                         </button>
                         <button type="button" onClick={async()=>{
                             if(await confirmAction({title: 'Delete this market cost?', text: 'This action cannot be undone.', confirmButtonText: 'Delete cost'})) {
                                 this.deleteIconOnClick(row.id);
                             }
-                        }} className="btn btn-sm text-danger" aria-label="Delete market cost">
+                        }} className="table-action-button table-action-danger" title="Delete market cost" aria-label="Delete market cost">
                             <i className="fa fa-trash-alt"/>
                         </button>
                     </div>

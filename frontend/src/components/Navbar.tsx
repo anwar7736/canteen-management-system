@@ -4,6 +4,7 @@ import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faChartLine, faHouse,
     faEnvelope, faKey, faListCheck, faMoneyBillWave, faPowerOff, faShieldHalved, faUser,
+    faComments,
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
 import API from '../api/API';
@@ -21,12 +22,14 @@ const primaryLinks = [
     {to: '/dailyMealItem', label: 'Meal schedule', icon: faBookOpen},
     {to: '/all_notification', label: 'Messages', icon: faBell},
     {to: '/send_message', label: 'Send message', icon: faEnvelope},
+    {to: '/support_chat', label: 'Chat with admin', icon: faComments},
 ];
 
 function NavigationBar() {
     const navigate = useNavigate();
     const {pathname} = useLocation();
     const [sideNav, setSideNav] = useState(false);
+    const [signingOut, setSigningOut] = useState(false);
     const [countLatest, setCountLatest] = useState('');
     const [shopLogo, setShopLogo] = useState('');
     const [login, setLogin] = useState(false);
@@ -61,22 +64,29 @@ function NavigationBar() {
     }, []);
 
     const logout = async () => {
-        if (localStorage.getItem('demo_preview') !== 'true') {
-            try {
-                await Axios.post(API.Logout);
-            } catch (error) {
-                console.error('Unable to revoke API session:', error);
+        if (signingOut) return;
+        setSigningOut(true);
+        try {
+            if (localStorage.getItem('demo_preview') !== 'true') {
+                try {
+                    await Axios.post(API.Logout);
+                } catch (error) {
+                    console.error('Unable to revoke API session:', error);
+                }
             }
+            await signOut({redirect: false});
+            [
+                'demo_preview', 'login', 'id', 'name', 'token_no', 'username', 'email', 'phone',
+                'photo', 'address', 'user', 'pass',
+            ].forEach((key) => localStorage.removeItem(key));
+            window.dispatchEvent(new Event('demo-preview-ended'));
+            setLogin(false);
+            setSideNav(false);
+            navigate('/login', {replace: true});
+        } catch (error) {
+            console.error('Unable to sign out:', error);
+            setSigningOut(false);
         }
-        await signOut({redirect: false});
-        [
-            'demo_preview', 'login', 'id', 'name', 'token_no', 'username', 'email', 'phone',
-            'photo', 'address', 'user', 'pass',
-        ].forEach((key) => localStorage.removeItem(key));
-        window.dispatchEvent(new Event('demo-preview-ended'));
-        setLogin(false);
-        setSideNav(false);
-        navigate('/login', {replace: true});
     };
 
     const openNotifications = () => {
@@ -228,12 +238,13 @@ function NavigationBar() {
                         </Link>
                         <button
                             type="button"
-                            className="platform-signout user-topbar-signout"
+                            className="platform-signout user-topbar-signout disabled:opacity-60"
                             onClick={logout}
-                            aria-label="Sign out"
+                            disabled={signingOut}
+                            aria-label={signingOut ? 'Signing out' : 'Sign out'}
                         >
                             <FontAwesomeIcon icon={faPowerOff} aria-hidden="true"/>
-                            <span className="topbar-signout-label">Sign out</span>
+                            <span className="topbar-signout-label">{signingOut ? 'Signing out…' : 'Sign out'}</span>
                         </button>
                     </div>
                 </header>

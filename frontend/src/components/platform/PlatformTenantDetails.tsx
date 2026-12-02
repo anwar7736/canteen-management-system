@@ -4,6 +4,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Swal from 'sweetalert2';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faBan,
+  faCircleCheck,
+  faKey,
+  faPenToSquare,
+  faTrashCan,
+  faUserSecret,
+} from '@fortawesome/free-solid-svg-icons';
 import confirmAction from '../../utils/confirmAction';
 import ResponsiveDataTable from '../ResponsiveDataTable';
 import { getCurrentMonthDateRange } from '../../utils/dateRange';
@@ -574,15 +583,25 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
       selector: (user: UserRecord) => user.id,
       sortable: false,
       exportable: false,
+      width: '216px',
+      minWidth: '216px',
       cell: (user: UserRecord) => (
-        <div className="flex max-w-md flex-wrap gap-2">
-          <button className="rounded-lg border border-slate-700 px-2.5 py-1.5 font-bold" type="button" onClick={() => openEditUser(user)}>Edit</button>
-          <button className="rounded-lg border border-slate-700 px-2.5 py-1.5 font-bold disabled:opacity-50" type="button" onClick={() => changeUserStatus(user)} disabled={actionUserId === user.id}>
-            {user.status === 'active' ? 'Suspend' : 'Reactivate'}
+        <div className="table-action-group">
+          <button className="table-action-button table-action-success" type="button" onClick={() => openEditUser(user)} title={`Edit ${user.name}`} aria-label={`Edit ${user.name}`}>
+            <FontAwesomeIcon icon={faPenToSquare} aria-hidden="true" />
           </button>
-          <button className="rounded-lg border border-slate-700 px-2.5 py-1.5 font-bold disabled:opacity-50" type="button" onClick={() => sendPasswordReset(user)} disabled={actionUserId === user.id}>Reset password</button>
-          <button className="rounded-lg border border-amber-800 px-2.5 py-1.5 font-bold text-amber-700 disabled:opacity-50" type="button" onClick={() => impersonate(user)} disabled={actionUserId === user.id || user.status !== 'active' || tenant.status !== 'active'}>Impersonate</button>
-          <button className="rounded-lg border border-red-800 px-2.5 py-1.5 font-bold text-red-700 disabled:opacity-50" type="button" onClick={() => deleteUser(user)} disabled={actionUserId === user.id}>Delete</button>
+          <button className={`table-action-button ${user.status === 'active' ? 'table-action-warning' : 'table-action-success'}`} type="button" onClick={() => changeUserStatus(user)} disabled={actionUserId === user.id} title={user.status === 'active' ? `Suspend ${user.name}` : `Reactivate ${user.name}`} aria-label={user.status === 'active' ? `Suspend ${user.name}` : `Reactivate ${user.name}`}>
+            <FontAwesomeIcon icon={user.status === 'active' ? faBan : faCircleCheck} aria-hidden="true" />
+          </button>
+          <button className="table-action-button" type="button" onClick={() => sendPasswordReset(user)} disabled={actionUserId === user.id} title={`Reset password for ${user.name}`} aria-label={`Reset password for ${user.name}`}>
+            <FontAwesomeIcon icon={faKey} aria-hidden="true" />
+          </button>
+          <button className="table-action-button table-action-warning" type="button" onClick={() => impersonate(user)} disabled={actionUserId === user.id || user.status !== 'active' || tenant.status !== 'active'} title={`Impersonate ${user.name}`} aria-label={`Impersonate ${user.name}`}>
+            <FontAwesomeIcon icon={faUserSecret} aria-hidden="true" />
+          </button>
+          <button className="table-action-button table-action-danger" type="button" onClick={() => deleteUser(user)} disabled={actionUserId === user.id} title={`Delete ${user.name}`} aria-label={`Delete ${user.name}`}>
+            <FontAwesomeIcon icon={faTrashCan} aria-hidden="true" />
+          </button>
         </div>
       ),
     },
@@ -603,7 +622,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
   return (
     <section className="platform-page">
       <div>
-        <Link href="/platform#canteens" className="text-sm font-bold text-emerald-700 hover:text-emerald-800">← Back to canteens</Link>
+        <Link href="/platform/tenants" className="text-sm font-bold text-emerald-700 hover:text-emerald-800">← Back to tenants</Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mt-3 text-xs font-bold uppercase tracking-[.14em] text-emerald-700">Tenant workspace</p>

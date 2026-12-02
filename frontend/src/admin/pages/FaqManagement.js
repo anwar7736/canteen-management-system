@@ -167,7 +167,7 @@ class FaqManagement extends Component {
                         <Card className="mb-4">
                             <Card.Body>
                                 <h5 className="mb-3">{editingId ? 'Edit FAQ' : 'Add an FAQ'}</h5>
-                                <Form onSubmit={this.saveFaq}>
+                                <Form noValidate onSubmit={this.saveFaq}>
                                     <Form.Group className="mb-3" controlId="faq-question">
                                         <Form.Label>Question</Form.Label>
                                         <Form.Control

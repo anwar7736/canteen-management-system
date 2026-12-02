@@ -228,12 +228,14 @@ class DayWiseMeal extends React.Component{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
+                width: '104px',
+                minWidth: '104px',
                 cell: row => (
-                    <div className="d-flex align-items-center gap-1">
-                        <button type="button" onClick={this.viewIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="View meal details">
+                    <div className="table-action-group">
+                        <button type="button" onClick={this.viewIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="View meal details" aria-label="View meal details">
                             <i className="fa fa-book"/>
                         </button>
-                        <button type="button" onClick={this.printIconOnClick.bind(this,row.id)} className="btn btn-sm text-danger" aria-label="Print meal details">
+                        <button type="button" onClick={this.printIconOnClick.bind(this,row.id)} className="table-action-button table-action-danger" title="Print meal details" aria-label="Print meal details">
                             <i className="fa fa-print"/>
                         </button>
                     </div>

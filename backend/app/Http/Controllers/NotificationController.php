@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use App\Tenancy\TenantContext;
 use App\Services\BrowserPushNotificationService;
+use App\Services\NotificationDeliveryService;
 
 class NotificationController extends Controller
 {
-    function SendEmailNotification(Request $req)
+    function SendEmailNotification(Request $req, NotificationDeliveryService $delivery)
     {
         $validated = $req->validate([
             'receivers' => ['required', 'string', 'max:4000'],
@@ -30,12 +31,15 @@ class NotificationController extends Controller
             $data = ['title' => $msg_title, 'body' => $msg_body];
             User::where('role', 'user')->orderBy('id')->chunkById(500, function ($users) use ($data) {
                 Notification::send($users, new AdminNotification($data));
-                app(BrowserPushNotificationService::class)->sendToUsers($users, [
-                    'title' => $data['title'],
-                    'body' => $data['body'],
-                    'url' => '/all_notification',
-                ]);
             });
+
+            $delivery->send(
+                $req->user(),
+                User::where('role', 'user')->orderBy('id')->cursor(),
+                $msg_title,
+                $msg_body,
+                '/admin_notification'
+            );
 
             return 1;
         }
@@ -50,11 +54,7 @@ class NotificationController extends Controller
             'title' => $msg_title,
             'body' => $msg_body,
         ]));
-        app(BrowserPushNotificationService::class)->sendToUsers($users, [
-            'title' => $msg_title,
-            'body' => $msg_body,
-            'url' => '/all_notification',
-        ]);
+        $delivery->send($req->user(), $users, $msg_title, $msg_body, '/admin_notification');
 
         return 1;
     }
@@ -118,7 +118,7 @@ class NotificationController extends Controller
                     [
                         'title' => $validated['msg_title'],
                         'body' => $validated['msg_body'],
-                        'url' => $author->role === 'admin' ? '/all_notification' : '/admin/notification',
+                        'url' => $author->role === 'admin' ? '/admin_notification' : '/admin/notification',
                     ]
                 );
             });

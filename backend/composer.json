@@ -11,6 +11,7 @@
         "laravel/sanctum": "~4.0",
         "laravel/tinker": "^2.5",
         "minishlink/web-push": "^9.0",
+        "pusher/pusher-php-server": "^7.3",
         "resend/resend-php": "^1.0",
         "spatie/laravel-backup": "~9.0"
     },

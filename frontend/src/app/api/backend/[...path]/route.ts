@@ -12,6 +12,7 @@ const publicGetRoutes = new Set([
   'GetMealRate',
   'public/tenants',
   'push/vapid-public-key',
+  'broadcasting/config',
 ]);
 const publicPostRoutes = new Set([
   'EmailVerification',
@@ -38,6 +39,7 @@ async function proxyRequest(
   const { path } = await context.params;
   const method = request.method.toUpperCase();
   const routeKey = path.join('/');
+  const isBroadcastAuth = routeKey === 'broadcasting/auth' && method === 'POST';
 
   if (!path.length || !path.every((segment) => /^[A-Za-z0-9_-]+$/.test(segment))) {
     return NextResponse.json({ message: 'Not found.' }, { status: 404 });
@@ -50,7 +52,7 @@ async function proxyRequest(
   const isPublic =
     (method === 'GET' && publicGetRoutes.has(routeKey)) ||
     (method === 'POST' && publicPostRoutes.has(routeKey));
-  const platformSession = isPublic || path[0] !== 'platform'
+  const platformSession = isPublic || (path[0] !== 'platform' && !isBroadcastAuth)
     ? null
     : await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const impersonationSession = isPublic || path[0] === 'platform'
@@ -65,7 +67,7 @@ async function proxyRequest(
     : await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const sessionToken = isPublic
     ? null
-    : path[0] === 'platform'
+    : path[0] === 'platform' || (isBroadcastAuth && platformSession?.role === 'platform_admin')
       ? platformSession
       : impersonationSession?.impersonationId
         ? impersonationSession
@@ -74,7 +76,9 @@ async function proxyRequest(
     sessionToken && typeof sessionToken.apiToken === 'string'
       ? sessionToken.apiToken
       : null;
-  const isPlatformRoute = path[0] === 'platform';
+  const isPlatformRoute = path[0] === 'platform' || (
+    isBroadcastAuth && sessionToken?.role === 'platform_admin'
+  );
   const isTenantRegistration = routeKey === 'tenant/register' && method === 'POST';
   const isTenantSignupVerification = [
     'tenant/register/send-otp',

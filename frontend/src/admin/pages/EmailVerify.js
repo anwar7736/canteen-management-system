@@ -88,7 +88,7 @@ class EmailVerify extends Component {
                     <Container className="login-page-card animated zoomIn">
 
                                 <h4 className="text-danger mb-4">Step 01 : Email Verification</h4>
-                                <Form onSubmit={this.EmailVerify}>
+                                <Form noValidate onSubmit={this.EmailVerify}>
                                     <Form.Group className="mb-3" controlId="formBasicEmail">
                                         <Form.Label>Email Address</Form.Label>
                                         <Form.Control type="email" isInvalid={Boolean(this.state.errors.email)} aria-invalid={Boolean(this.state.errors.email)} onChange={(e)=>{this.setState({email : e.target.value, errors: {...this.state.errors, email: ''}, formError: ''})}} placeholder="Enter Your Email Address Here...."/>

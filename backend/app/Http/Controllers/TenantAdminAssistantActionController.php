@@ -913,7 +913,7 @@ class TenantAdminAssistantActionController extends Controller
                     ->cursor(),
                 $payload['title'],
                 $payload['body'],
-                '/all_notification'
+                '/admin_notification'
             );
             if ($notificationId === null) {
                 throw ValidationException::withMessages([

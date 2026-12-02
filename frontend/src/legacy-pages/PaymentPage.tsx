@@ -18,6 +18,11 @@ const PAYMENT_MONTHS = [
     'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+type CheckoutErrors = {
+    selectedPeriod?: string;
+    amount?: string;
+};
+
 class PaymentPage extends Component {
     state = {
         redirectStatus: false,
@@ -27,6 +32,7 @@ class PaymentPage extends Component {
         amount: '',
         checkoutPending: false,
         checkoutError: '',
+        checkoutErrors: {} as CheckoutErrors,
     };
 
     componentDidMount() {
@@ -65,14 +71,22 @@ class PaymentPage extends Component {
         const [year, monthNumber] = selectedPeriod.split('-');
         const month = PAYMENT_MONTHS[Number(monthNumber) - 1];
         const numericAmount = Number(amount);
-        if (!year || !month) {
-            this.setState({checkoutError: 'Choose a valid statement month.'});
-            return;
+        const checkoutErrors: CheckoutErrors = {};
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedPeriod) || !year || !month) {
+            checkoutErrors.selectedPeriod = 'Choose a valid statement month.';
         }
-        if (!amount || !Number.isFinite(numericAmount) || numericAmount < 10 || numericAmount > 500000) {
-            this.setState({checkoutError: 'Enter an amount between BDT 10 and BDT 500,000.'});
-            return;
+        if (!amount.trim()) {
+            checkoutErrors.amount = 'Enter a payment amount.';
+        } else if (
+            !Number.isFinite(numericAmount)
+            || numericAmount < 10
+            || numericAmount > 500000
+            || Math.abs(numericAmount * 100 - Math.round(numericAmount * 100)) > 1e-8
+        ) {
+            checkoutErrors.amount = 'Enter an amount from BDT 10 to BDT 500,000 with up to 2 decimal places.';
         }
+        this.setState({checkoutErrors, checkoutError: ''});
+        if (Object.keys(checkoutErrors).length > 0) return;
 
         this.setState({checkoutPending: true, checkoutError: ''});
         try {
@@ -112,6 +126,7 @@ class PaymentPage extends Component {
             amount,
             checkoutPending,
             checkoutError,
+            checkoutErrors,
         } = this.state;
         const options = paymentOptions as PaymentOptions;
         const methods = [
@@ -227,29 +242,43 @@ class PaymentPage extends Component {
                             <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
                                 Choose a statement period and amount. Account details are loaded from your signed-in account.
                             </p>
-                            <form className="mt-4 space-y-3" onSubmit={this.startOnlinePayment}>
+                            <form className="mt-4 space-y-3" noValidate onSubmit={this.startOnlinePayment}>
                                 <label className="block text-sm font-medium text-[var(--text-primary)]">
                                     Statement month
                                     <input
-                                        className="form-control mt-1"
+                                        className={`form-control mt-1${checkoutErrors.selectedPeriod ? ' is-invalid' : ''}`}
                                         type="month"
                                         value={selectedPeriod}
-                                        onChange={(event) => this.setState({selectedPeriod: event.target.value, checkoutError: ''})}
+                                        onChange={(event) => this.setState({
+                                            selectedPeriod: event.target.value,
+                                            checkoutError: '',
+                                            checkoutErrors: {...this.state.checkoutErrors, selectedPeriod: ''},
+                                        })}
+                                        aria-invalid={Boolean(checkoutErrors.selectedPeriod)}
+                                        aria-describedby={checkoutErrors.selectedPeriod ? 'payment-period-error' : undefined}
                                         required
                                     />
+                                    {checkoutErrors.selectedPeriod && <span id="payment-period-error" className="field-error" role="alert">{checkoutErrors.selectedPeriod}</span>}
                                 </label>
                                 <label className="block text-sm font-medium text-[var(--text-primary)]">
                                     Amount (BDT)
                                     <input
-                                        className="form-control mt-1"
+                                        className={`form-control mt-1${checkoutErrors.amount ? ' is-invalid' : ''}`}
                                         type="number"
                                         min="10"
                                         max="500000"
                                         step="0.01"
                                         value={amount}
-                                        onChange={(event) => this.setState({amount: event.target.value, checkoutError: ''})}
+                                        onChange={(event) => this.setState({
+                                            amount: event.target.value,
+                                            checkoutError: '',
+                                            checkoutErrors: {...this.state.checkoutErrors, amount: ''},
+                                        })}
+                                        aria-invalid={Boolean(checkoutErrors.amount)}
+                                        aria-describedby={checkoutErrors.amount ? 'payment-amount-error' : undefined}
                                         required
                                     />
+                                    {checkoutErrors.amount && <span id="payment-amount-error" className="field-error" role="alert">{checkoutErrors.amount}</span>}
                                 </label>
                                 {checkoutError && <p className="m-0 text-sm text-red-600" role="alert">{checkoutError}</p>}
                                 <button className="btn btn-success w-full whitespace-nowrap px-3 py-2 text-sm leading-tight" type="submit" disabled={checkoutPending}>

@@ -281,16 +281,18 @@ class Payment extends React.Component{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
+                width: '104px',
+                minWidth: '104px',
                 cell: row => (
-                    <div className="d-flex align-items-center gap-1">
-                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit payment">
+                    <div className="table-action-group">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit payment" aria-label="Edit payment">
                             <i className="fa fa-edit"/>
                         </button>
                         <button type="button" onClick={async()=>{
                             if(await confirmAction({title: 'Delete this payment?', text: 'This action cannot be undone.', confirmButtonText: 'Delete payment'})) {
                                 this.deleteIconOnClick(row.id);
                             }
-                        }} className="btn btn-sm text-danger" aria-label="Delete payment">
+                        }} className="table-action-button table-action-danger" title="Delete payment" aria-label="Delete payment">
                             <i className="fa fa-trash-alt"/>
                         </button>
                     </div>

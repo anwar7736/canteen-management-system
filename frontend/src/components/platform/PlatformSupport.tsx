@@ -1,6 +1,8 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import TypingIndicator from '../TypingIndicator';
+import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../../lib/support-realtime';
 
 type SupportMessage = {
   id: number;
@@ -63,6 +65,19 @@ export default function PlatformSupport() {
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [replyError, setReplyError] = useState('');
+  const {typingByConversation, handleTyping} = useSupportTypingIndicators('platform_admin');
+
+  const loadConversation = useCallback(async (conversationId: number) => {
+    const result = await readJson(await fetch(
+      `/api/backend/platform/support/conversations/${conversationId}`,
+      {cache: 'no-store'}
+    ));
+    if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)) {
+      throw new Error('The support conversation response was invalid.');
+    }
+    setActiveConversation(result as SupportConversation);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -112,15 +127,36 @@ export default function PlatformSupport() {
     };
   }, [selectedId]);
 
+  const realtimeChannels = useMemo(() => [
+    'platform-support',
+    ...(selectedId === null ? [] : [`support-conversations.${selectedId}`]),
+  ], [selectedId]);
+  const handleRealtimeMessage = useCallback((event: {conversation_id: number}) => {
+    setRefreshKey((current) => current + 1);
+    if (event.conversation_id === selectedId) {
+      void loadConversation(selectedId).catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : 'Unable to refresh this conversation.');
+      });
+    }
+  }, [loadConversation, selectedId]);
+  const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping);
+  const typingEndpoint = selectedId === null
+    ? null
+    : `/api/backend/platform/support/conversations/${selectedId}/typing`;
+  const [markTyping, stopTyping] = useSupportTyping(typingEndpoint, realtimeStatus === 'connected');
+
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (selectedId === null || !reply.trim()) {
-      setError('Enter a reply before sending.');
+    if (selectedId === null) return;
+    if (!reply.trim()) {
+      setReplyError('Enter a reply before sending.');
       return;
     }
 
+    stopTyping();
     setSending(true);
     setError('');
+    setReplyError('');
     try {
       const response = await fetch(`/api/backend/platform/support/conversations/${selectedId}/messages`, {
         method: 'POST',
@@ -150,6 +186,15 @@ export default function PlatformSupport() {
           <p className="mb-0 mt-2 text-sm text-emerald-50/85">
             Read canteen admin requests and reply in the conversation thread.
           </p>
+          <p className="mb-0 mt-2 text-xs text-emerald-100" role="status">
+            {realtimeStatus === 'connected'
+              ? 'Live updates connected'
+              : realtimeStatus === 'disabled'
+                ? 'Add Pusher keys to enable live updates'
+                : realtimeStatus === 'error'
+                  ? 'Live connection failed; messages remain available'
+                  : 'Connecting to live updates…'}
+          </p>
         </div>
 
         {error && <p className="mb-5 rounded-xl bg-red-950 px-4 py-3 text-red-200" role="alert">{error}</p>}
@@ -166,7 +211,11 @@ export default function PlatformSupport() {
                   <button
                     type="button"
                     key={conversation.id}
-                    onClick={() => setSelectedId(conversation.id)}
+                    onClick={() => {
+                      setSelectedId(conversation.id);
+                      setReplyError('');
+                      setReply('');
+                    }}
                     className={`rounded-xl border p-3 text-left transition ${
                       selectedId === conversation.id
                         ? 'border-emerald-500 bg-emerald-950/50'
@@ -177,6 +226,12 @@ export default function PlatformSupport() {
                     <span className="mt-1 block text-sm text-slate-400">
                       {conversation.tenant?.name || 'Unknown canteen'} · {conversation.messages_count || 0} message(s)
                     </span>
+                    {typingByConversation[conversation.id] && (
+                      <TypingIndicator
+                        label="Canteen admin is typing"
+                        className="mt-1 text-xs text-emerald-300"
+                      />
+                    )}
                     <span className="mt-1 block text-xs uppercase text-emerald-300">{conversation.status}</span>
                   </button>
                 ))}
@@ -213,6 +268,12 @@ export default function PlatformSupport() {
                   <p className="mb-0 mt-1 text-sm text-slate-400">
                     Started by {activeConversation.creator?.name || 'Deleted account'} · {activeConversation.status}
                   </p>
+                  {typingByConversation[activeConversation.id] && (
+                    <TypingIndicator
+                      label="Canteen admin is typing"
+                      className="mt-1 text-xs text-emerald-300"
+                    />
+                  )}
                 </header>
                 <div className="flex max-h-[55vh] flex-col gap-3 overflow-y-auto">
                   {(activeConversation.messages || []).map((message) => (
@@ -227,7 +288,7 @@ export default function PlatformSupport() {
                     </article>
                   ))}
                 </div>
-                <form onSubmit={sendReply} className="mt-5 border-t border-slate-700 pt-4">
+                <form noValidate onSubmit={sendReply} className="mt-5 border-t border-slate-700 pt-4">
                   <label htmlFor="platform-support-reply" className="mb-2 block text-sm font-bold text-slate-300">Reply</label>
                   <textarea
                     id="platform-support-reply"
@@ -237,9 +298,15 @@ export default function PlatformSupport() {
                     onChange={(event) => {
                       setReply(event.target.value);
                       setError('');
+                      setReplyError('');
+                      if (event.target.value.trim()) markTyping();
+                      else stopTyping();
                     }}
+                    aria-invalid={Boolean(replyError)}
+                    aria-describedby={replyError ? 'platform-support-reply-error' : undefined}
                     required
                   />
+                  {replyError && <p id="platform-support-reply-error" className="field-error" role="alert">{replyError}</p>}
                   <button type="submit" className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white disabled:opacity-50" disabled={sending}>
                     {sending ? 'Sending…' : 'Send reply'}
                   </button>

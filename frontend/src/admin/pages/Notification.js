@@ -1,12 +1,11 @@
 import React, {Component} from 'react';
 import cogoToast from '../../utils/cogoToast';
 import API from './../api/api';
-import {Navigate} from 'react-router-dom';
+import {Link, useNavigate} from 'react-router-dom';
 import Axios from 'axios';
 import SideBar from '../components/SideBar';
-import {Link} from 'react-router-dom';
 
-class Notification extends React.Component{
+class NotificationContent extends React.Component{
 	state = {
 		user_id : '',
 		notification_list : [],
@@ -23,24 +22,29 @@ class Notification extends React.Component{
 		 })
 	}
 
-	changeStatus=(id, status)=>{
+	changeStatus=async (id, status)=>{
 		const {user_id} = this.state;
 		const notification_id = id;
 		if(status !== 'Read')
 		{
-		 Axios.get(API.SetReadStatus + user_id + "/" + notification_id)
-		 .then(()=>{
+		 await Axios.get(API.SetReadStatus + user_id + "/" + notification_id);
 			this.setState(({notification_list}) => ({
 					notification_list: notification_list.map(notification =>
 						notification.notification_id === id ? {...notification, status: 'Read'} : notification
 					),
 				}));
-		 })
-		 .catch(err=>{
-		 	
-		 })
 		}
+	}
 
+	openNotification=async (event, id, status)=>{
+		if(status === 'Read') return;
+		event.preventDefault();
+		try {
+			await this.changeStatus(id, status);
+		} catch (error) {
+			cogoToast.error('Could not mark the notification as read.');
+		}
+		this.props.navigate(`/admin/notification/${id}`);
 	}
 
 	removeNotification=(id)=>{
@@ -66,7 +70,11 @@ class Notification extends React.Component{
 									<Link
 										to={`/admin/notification/${notification.notification_id}`}
 										className="notification-list-link"
-										onClick={() => this.changeStatus(notification.notification_id, notification.status)}
+										onClick={(event) => this.openNotification(
+											event,
+											notification.notification_id,
+											notification.status
+										)}
 									>
 										<p className="text-dark">Status : {notification.status}</p>
 										<p className="text-success">Author : {notification.author_name}</p>
@@ -92,4 +100,8 @@ class Notification extends React.Component{
 			);
 	}
 }
-export default Notification;
+
+export default function Notification() {
+	const navigate = useNavigate();
+	return <NotificationContent navigate={navigate}/>;
+}

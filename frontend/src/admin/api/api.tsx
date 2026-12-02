@@ -66,6 +66,7 @@ class api {
 	static GetTenantSubscription = this.baseURL + "tenant/subscription";
 	static CheckoutSubscription = this.baseURL + "tenant/subscription/checkout";
 	static SupportConversations = this.baseURL + "tenant/support/conversations";
+	static MemberSupportConversations = this.baseURL + "tenant/member-conversations";
 	static TenantFaqs = this.baseURL + "tenant/faqs";
 
 }

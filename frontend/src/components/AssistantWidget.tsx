@@ -6,6 +6,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faComments, faMicrophone, faPaperPlane, faStop, faUtensils, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { Link } from 'react-router-dom';
 import API from '../api/API';
+import TypingIndicator from './TypingIndicator';
 
 type OrderDraft = {
   meal_given_date: string;
@@ -1173,13 +1174,13 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-[1000]">
+    <div className="fixed right-5 top-1/2 z-[1000] -translate-y-1/2">
       {open && (
         <section
           aria-label="Canteen assistant"
-          className="mb-3 flex h-[min(620px,calc(100dvh-110px))] w-[min(390px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+          className="flex h-[min(620px,calc(100dvh-32px))] w-[min(390px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
         >
-          <header className="flex items-center justify-between bg-[var(--sidebar)] px-4 py-3 text-white">
+          <header className="flex shrink-0 items-center justify-between bg-[var(--sidebar)] px-4 py-3 text-white">
             <div>
               <h2 className="m-0 text-sm font-bold">Canteen assistant</h2>
               <p className="m-0 text-xs text-slate-300">
@@ -1203,12 +1204,12 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
             </button>
           </header>
 
-          <div className="border-b border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
+          <div className="shrink-0 border-b border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
             Don’t include passwords, OTPs, or payment-card details. Messages are sent to Gemini through the configured n8n workflow; common emails, phone numbers, and codes are redacted first. Voice is transcribed by your browser before the text is sent.
           </div>
 
           {!isPlatformAdmin && (
-            <div className="border-b border-[var(--border)] px-3 py-2">
+            <div className="shrink-0 border-b border-[var(--border)] px-3 py-2">
               <button
                 type="button"
                 onClick={togglePaymentHelper}
@@ -1266,7 +1267,7 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
             </div>
           )}
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
             {messages.map((message) => {
               const requestedMemberStatus = message.memberList?.requestedStatus;
               const isMealSettingsPreview = !!message.actionPreview
@@ -1348,7 +1349,9 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
                                         )}
                                         disabled={preparingActionId !== null || confirmingActionId !== null}
                                         className="whitespace-nowrap rounded border border-emerald-700 px-2 py-1 font-semibold text-emerald-700 disabled:opacity-60"
+                                        title={requestedMemberStatus === 'inactive' ? 'Select to deactivate' : 'Select to activate'}
                                       >
+                                        <FontAwesomeIcon icon={faCheck} className="mr-1" aria-hidden="true" />
                                         {preparingActionId === message.id
                                           ? 'Preparing…'
                                           : requestedMemberStatus === 'inactive'
@@ -2075,13 +2078,13 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
               );
             })}
             {busy && (
-              <p className="m-0 mr-auto rounded-2xl bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-secondary)]">
-                Thinking…
-              </p>
+              <div className="m-0 mr-auto rounded-2xl bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text-secondary)]">
+                <TypingIndicator label="Assistant is typing" />
+              </div>
             )}
           </div>
 
-          <form onSubmit={sendMessage} className="border-t border-[var(--border)] p-3">
+          <form onSubmit={sendMessage} className="shrink-0 border-t border-[var(--border)] p-3">
             {(voiceInputActive || voiceInterimText) && (
               <p role="status" className="mb-2 text-xs text-[var(--text-secondary)]">
                 {voiceInputActive ? 'Listening…' : 'Transcribing…'} {voiceInterimText}
@@ -2138,18 +2141,17 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
           </form>
         </section>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          if (open) stopVoiceInput();
-          setOpen((current) => !current);
-        }}
-        aria-expanded={open}
-        aria-label={open ? 'Close canteen assistant' : 'Open canteen assistant'}
-        className="ml-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-xl text-white shadow-lg transition hover:bg-emerald-700"
-      >
-        <FontAwesomeIcon icon={open ? faXmark : faComments} />
-      </button>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          aria-label="Open canteen assistant"
+          className="grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-xl text-white shadow-lg transition hover:bg-emerald-700"
+        >
+          <FontAwesomeIcon icon={faComments} />
+        </button>
+      )}
     </div>
   );
 }

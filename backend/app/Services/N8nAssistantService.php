@@ -18,17 +18,17 @@ class N8nAssistantService
         array $sensitiveValues = []
     ): array
     {
+        $configuration = app(N8nAssistantConfiguration::class)->get();
         abort_unless(
             in_array($panel, ['member', 'tenant_admin', 'platform_admin'], true),
             422,
             'The assistant panel is not supported.'
         );
 
-        $webhookUrl = config('services.n8n_assistant.webhook_url');
-        $webhookToken = config('services.n8n_assistant.webhook_token');
+        $webhookUrl = $configuration['webhook_url'] ?? null;
+        $webhookToken = $configuration['webhook_token'] ?? null;
 
-        if (!is_string($webhookUrl) || $webhookUrl === '' ||
-            !is_string($webhookToken) || $webhookToken === '') {
+        if (!is_string($webhookUrl) || $webhookUrl === '') {
             abort(503, 'The assistant is not configured yet.');
         }
 
@@ -91,11 +91,13 @@ class N8nAssistantService
         ];
 
         try {
-            $response = Http::acceptJson()
-                ->withToken($webhookToken)
+            $request = Http::acceptJson()
                 ->withOptions(['allow_redirects' => false])
-                ->timeout(20)
-                ->post($webhookUrl, $payload);
+                ->timeout(20);
+            if (is_string($webhookToken) && $webhookToken !== '') {
+                $request = $request->withToken($webhookToken);
+            }
+            $response = $request->post($webhookUrl, $payload);
         } catch (ConnectionException $exception) {
             Log::warning('n8n assistant webhook is unavailable.', [
                 'exception_class' => get_class($exception),

@@ -318,16 +318,18 @@ EditNotification=()=>{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
+                width: '104px',
+                minWidth: '104px',
                 cell: row => (
-                    <div className="d-flex align-items-center gap-1">
-                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="btn btn-sm text-success" aria-label="Edit notification">
+                    <div className="table-action-group">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit notification" aria-label="Edit notification">
                             <i className="fa fa-edit"/>
                         </button>
                         <button type="button" onClick={async()=>{
                             if(await confirmAction({title: 'Delete this message?', text: 'This action cannot be undone.', confirmButtonText: 'Delete message'})) {
                                 this.deleteIconOnClick(row.id);
                             }
-                        }} className="btn btn-sm text-danger" aria-label="Delete notification">
+                        }} className="table-action-button table-action-danger" title="Delete notification" aria-label="Delete notification">
                             <i className="fa fa-trash-alt"/>
                         </button>
                     </div>
