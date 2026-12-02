@@ -1174,11 +1174,11 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
   }
 
   return (
-    <div className="fixed right-5 top-1/2 z-[1000] -translate-y-1/2">
+    <div className={`assistant-widget${open ? ' assistant-widget--open' : ''}`}>
       {open && (
         <section
           aria-label="Canteen assistant"
-          className="flex h-[min(620px,calc(100dvh-32px))] w-[min(390px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+          className="assistant-widget-panel flex min-h-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
         >
           <header className="flex shrink-0 items-center justify-between bg-[var(--sidebar)] px-4 py-3 text-white">
             <div>
