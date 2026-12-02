@@ -1344,10 +1344,9 @@ a:focus-visible {
 
 .assistant-widget {
   position: fixed;
-  top: 50%;
   right: 20px;
+  bottom: 84px;
   z-index: 1100;
-  transform: translateY(-50%);
 }
 
 .assistant-widget--open {
@@ -1599,6 +1598,7 @@ a:focus-visible {
 @media (max-width: 520px) {
   .assistant-widget {
     right: 12px;
+    bottom: 76px;
   }
 
   .assistant-widget--open {
@@ -1606,11 +1606,66 @@ a:focus-visible {
     bottom: 76px;
   }
 
+  .user-topbar,
+  .admin-topbar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .user-topbar > div:first-child {
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .user-topbar-actions {
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+
+  .admin-topbar > .admin-sidebar-toggle {
+    flex: 0 0 40px;
+  }
+
+  .admin-topbar > .min-w-0 {
+    flex: 1 1 auto;
+  }
+
+  .admin-topbar-actions {
+    flex: 0 0 auto;
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  .user-topbar .topbar-caption,
+  .admin-topbar .topbar-caption {
+    display: none;
+  }
+
+  .browser-push-toggle {
+    gap: 0;
+  }
+
+  .browser-push-toggle button {
+    width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .browser-push-toggle-label {
+    display: none;
+  }
+
   .user-topbar-signout,
   .admin-topbar-signout {
+    width: 40px;
+    min-width: 40px;
     gap: 0;
-    padding-right: 11px;
-    padding-left: 11px;
+    padding: 0;
+  }
+
+  .admin-topbar .platform-signout span {
+    display: none;
   }
 
   .topbar-signout-label {

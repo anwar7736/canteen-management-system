@@ -208,7 +208,7 @@ class SideBar extends Component {
                         <div className="topbar-shop">{this.props.title || 'Admin workspace'}</div>
                         <div className="topbar-caption truncate">{shopName}</div>
                     </div>
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="admin-topbar-actions ml-auto flex items-center gap-2">
                         <BrowserPushToggle panel="admin" />
                         <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:inline-flex">
                             Admin

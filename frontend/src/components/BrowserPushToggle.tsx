@@ -207,10 +207,12 @@ export default function BrowserPushToggle({ panel }: Props) {
         onClick={toggleNotifications}
         disabled={busy || (!enabled && !vapidPublicKey)}
         aria-pressed={enabled}
+        aria-label={busy ? 'Updating alerts' : enabled ? 'Disable alerts' : 'Enable alerts'}
+        title={busy ? 'Updating alerts' : enabled ? 'Disable alerts' : 'Enable alerts'}
         className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:cursor-wait disabled:opacity-60"
       >
         <FontAwesomeIcon icon={enabled ? faBellSlash : faBell} aria-hidden="true" />
-        <span>{busy ? 'Updating…' : enabled ? 'Disable alerts' : 'Enable alerts'}</span>
+        <span className="browser-push-toggle-label">{busy ? 'Updating…' : enabled ? 'Disable alerts' : 'Enable alerts'}</span>
       </button>
       {error && <span role="alert" className="text-xs text-rose-600">{error}</span>}
     </div>

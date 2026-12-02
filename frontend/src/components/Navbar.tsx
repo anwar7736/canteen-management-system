@@ -214,7 +214,7 @@ function NavigationBar() {
                             <div className="topbar-caption">Welcome back, {displayName}</div>
                         </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="user-topbar-actions flex items-center gap-3">
                         <BrowserPushToggle panel="member" />
                         <Link
                             to="/admin_notification"
