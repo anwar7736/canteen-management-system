@@ -157,7 +157,7 @@ class UserList extends React.Component{
                     {
                          this.resetForm();
                          this.handleClose();
-                         cogoToast.success('Your meal order placed successfully');
+                         cogoToast.success('Order placed successfully');
                          this.componentDidMount();
 
                     }
@@ -262,7 +262,7 @@ class UserList extends React.Component{
                          //this.setState({undoBtn : 'd-none', isDisabled : true});
                          // localStorage.removeItem('deleted_order_id');
                          this.componentDidMount();
-                        cogoToast.success('Your today order restored successfully');
+                        cogoToast.success('Order restored successfully');
                  })
                  .catch(error=>{
                     cogoToast.error('Something went wrong!');
@@ -395,8 +395,8 @@ class UserList extends React.Component{
  	return(
  		<Fragment>
  			 <div className="container-fluid mt-3 animated zoomIn">
-                                            <h3 className="text-danger text-center">Place Your Meal Order</h3><br/>
-                                           <p className= {undoBtn + " text-center text-success"} > <strong>Your today order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
+                                            <h3 className="text-danger text-center">Place Meal Order</h3><br/>
+                                           <p className= {undoBtn + " text-center text-success"} > <strong>Order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
                                             <center><button onClick={this.handleOpen} className="btn btn-info">Order Meal</button></center>
                                             <hr className="bg-secondary"/>
                                             <div className="report-date-filters">

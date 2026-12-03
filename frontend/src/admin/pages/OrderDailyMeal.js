@@ -42,7 +42,7 @@ class OrderDailyMeal extends React.Component{
             ...getCurrentMonthDateRange(),
             filterError: '',
             meal_given_date: getNextMealDate(),
-            modalTitle : 'Order Today Meal',
+            modalTitle : 'Order Meal',
             btnText : 'Save Order',
             undoBtn : 'd-none',
             redirectStatus : false,
@@ -196,12 +196,12 @@ class OrderDailyMeal extends React.Component{
                     {
                          this.resetForm();
                          this.handleClose();
-                         cogoToast.success('Today order placed successfully');
+                         cogoToast.success('Order placed successfully');
                          this.loadOrdersByDateRange();
 
                     }
                     else{
-                        this.setState({saving: false, formError: "Today's order has already been placed."});
+                        this.setState({saving: false, formError: "Order has already been placed."});
                     }
                  })
                  .catch(error=>{
@@ -234,7 +234,7 @@ class OrderDailyMeal extends React.Component{
                     {
                           this.resetForm();
                          this.handleClose();
-                         cogoToast.success('Today order updated successfully');
+                         cogoToast.success('Order updated successfully');
                          this.loadOrdersByDateRange();
 
                     }
@@ -271,7 +271,7 @@ class OrderDailyMeal extends React.Component{
             delivery_partner_id: '',
             delivery_charge: String(this.state.defaultDeliveryCharge),
             btnText: 'Save Order',
-            modalTitle: 'Order Today Meal',
+            modalTitle: 'Order Meal',
             editID: '',
             deleteID: '',
             errors: {},
@@ -343,7 +343,7 @@ class OrderDailyMeal extends React.Component{
         Axios.get(API.RestoreTodayOrder + order_id)
                  .then(response=>{
                          this.loadOrdersByDateRange();
-                        cogoToast.success('Your today order restored successfully');
+                        cogoToast.success('Order restored successfully');
                  })
                  .catch(error=>{
                     cogoToast.error('Something went wrong!');
@@ -352,7 +352,7 @@ class OrderDailyMeal extends React.Component{
 
     editIconOnClick=(id)=>{
        this.handleOpen();
-       this.setState({editID:id, modalTitle : 'Update Today Order', btnText : 'Update Order'})
+       this.setState({editID:id, modalTitle : 'Update Order', btnText : 'Update Order'})
        Axios.get(API.GetTodayOrderInfoByOrderId + id)
                  .then(response=>{
                          if(response.data[0].is_parcel==="Yes")
@@ -497,9 +497,9 @@ class OrderDailyMeal extends React.Component{
  		<Fragment>
                <SideBar title="Order Daily Meal">
  			 <div className="container-fluid mt-3 animated zoomIn">
-                                            <h3 className="text-danger text-center">Place Today Order</h3><br/>
-                                           <p className= {undoBtn + " text-center text-success"} > <strong>Your today order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
-                                            <center><button onClick={this.handleOpen} className="btn btn-info">Order Today Meal</button></center>
+                                            <h3 className="text-danger text-center">Place Meal Order</h3><br/>
+                                           <p className= {undoBtn + " text-center text-success"} > <strong>Order meal has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
+                                            <center><button onClick={this.handleOpen} className="btn btn-info">Order Meal</button></center>
                                             <hr className="bg-secondary"/>
                                             <div className="report-date-filters">
                                                 <label>From <input value={from_date} onChange={(event)=>this.handleOrderDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>

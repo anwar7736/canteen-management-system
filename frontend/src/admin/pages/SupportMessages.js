@@ -1,7 +1,7 @@
 import React, {Component, useEffect} from 'react';
 import Axios from 'axios';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
-import {faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus} from '@fortawesome/free-solid-svg-icons';
+import {faArrowDown, faChevronDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus} from '@fortawesome/free-solid-svg-icons';
 import SideBar from '../components/SideBar';
 import API from '../api/api';
 import {getFormError} from '../../utils/formValidation';
@@ -614,8 +614,7 @@ class SupportMessages extends Component {
                                                 aria-label="Scroll to latest messages"
                                                 title="Scroll to latest messages"
                                             >
-                                                <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
-                                                Latest messages
+                                                <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
                                             </button>
                                         )}
                                     </div>
