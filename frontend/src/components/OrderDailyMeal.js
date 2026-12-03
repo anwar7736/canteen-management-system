@@ -166,10 +166,13 @@ class UserList extends React.Component{
                  })
                  .catch(error=>{
                     const fieldErrors = getFieldErrors(error);
+                    const formError = Object.keys(fieldErrors).length ? '' : getFormError(error);
+                    const isDuplicateOrder = error?.response?.status === 409;
+                    if (isDuplicateOrder) cogoToast.error(formError);
                     this.setState({
                         errors: fieldErrors,
                         saving: false,
-                        formError: Object.keys(fieldErrors).length ? '' : getFormError(error),
+                        formError: isDuplicateOrder ? '' : formError,
                     });
                  })
         }
@@ -200,10 +203,13 @@ class UserList extends React.Component{
                  .catch(error=>{
 
                     const fieldErrors = getFieldErrors(error);
+                    const formError = Object.keys(fieldErrors).length ? '' : getFormError(error);
+                    const isDuplicateOrder = error?.response?.status === 409;
+                    if (isDuplicateOrder) cogoToast.error(formError);
                     this.setState({
                         errors: fieldErrors,
                         saving: false,
-                        formError: Object.keys(fieldErrors).length ? '' : getFormError(error),
+                        formError: isDuplicateOrder ? '' : formError,
                     });
                  })
         

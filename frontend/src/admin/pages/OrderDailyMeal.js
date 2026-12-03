@@ -205,10 +205,13 @@ class OrderDailyMeal extends React.Component{
                  })
                  .catch(error=>{
                     const fieldErrors = getFieldErrors(error, {token: 'token_no'});
+                    const formError = Object.keys(fieldErrors).length ? '' : getFormError(error);
+                    const isDuplicateOrder = error?.response?.status === 409;
+                    if (isDuplicateOrder) cogoToast.error(formError);
                     this.setState({
                         errors: fieldErrors,
                         saving: false,
-                        formError: Object.keys(fieldErrors).length ? '' : getFormError(error),
+                        formError: isDuplicateOrder ? '' : formError,
                     });
                  })
         }
@@ -244,10 +247,13 @@ class OrderDailyMeal extends React.Component{
                  .catch(error=>{
 
                     const fieldErrors = getFieldErrors(error, {token: 'token_no'});
+                    const formError = Object.keys(fieldErrors).length ? '' : getFormError(error);
+                    const isDuplicateOrder = error?.response?.status === 409;
+                    if (isDuplicateOrder) cogoToast.error(formError);
                     this.setState({
                         errors: fieldErrors,
                         saving: false,
-                        formError: Object.keys(fieldErrors).length ? '' : getFormError(error),
+                        formError: isDuplicateOrder ? '' : formError,
                     });
                  })
         
