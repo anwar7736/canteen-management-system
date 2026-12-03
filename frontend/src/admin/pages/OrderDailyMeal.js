@@ -9,6 +9,7 @@ import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import Select2Field from '../../components/Select2Field';
+import MealQuantityStepper from '../../components/MealQuantityStepper';
 import {getCurrentMonthDateRange} from '../../utils/dateRange';
 
 function getNextMealDate() {
@@ -30,8 +31,8 @@ class OrderDailyMeal extends React.Component{
             deliveryLoadError: '',
             delivery_partner_id: '',
             delivery_charge: '10',
-            lunch : '0',
-            dinner : '0',
+            lunch : '1',
+            dinner : '1',
             notes : '',
             show:false,
             deleteID:"",
@@ -262,8 +263,8 @@ class OrderDailyMeal extends React.Component{
     resetForm=()=>{
         this.setState({
             token_no: '',
-            lunch: '0',
-            dinner: '0',
+            lunch: '1',
+            dinner: '1',
             yes: false,
             no: true,
             notes: '',
@@ -550,13 +551,33 @@ class OrderDailyMeal extends React.Component{
                         <div className="meal-quantity-grid">
                             <div className="meal-quantity-field">
                                 <label className="form-label" htmlFor="admin-order-lunch">Lunch</label>
-                                <input id="admin-order-lunch" type="number" min="0" max="5" aria-invalid={Boolean(this.state.errors.lunch)} className={`form-control ${this.state.errors.lunch ? 'is-invalid' : ''}`} onChange={(e)=> {this.setState({lunch:e.target.value, errors: {...this.state.errors, lunch: '', meal: ''}, formError: ''})}} value={lunch}/>
-                                {this.state.errors.lunch && <p className="field-error" role="alert">{this.state.errors.lunch}</p>}
+                                <MealQuantityStepper
+                                    id="admin-order-lunch"
+                                    label="lunch"
+                                    value={lunch}
+                                    invalid={Boolean(this.state.errors.lunch)}
+                                    onChange={(value) => this.setState({
+                                        lunch: value,
+                                        errors: {...this.state.errors, lunch: '', meal: ''},
+                                        formError: '',
+                                    })}
+                                />
+                                {this.state.errors.lunch && <p id="admin-order-lunch-error" className="field-error" role="alert">{this.state.errors.lunch}</p>}
                             </div>
                             <div className="meal-quantity-field">
                                 <label className="form-label" htmlFor="admin-order-dinner">Dinner</label>
-                                <input id="admin-order-dinner" type="number" min="0" max="5" aria-invalid={Boolean(this.state.errors.dinner)} className={`form-control ${this.state.errors.dinner ? 'is-invalid' : ''}`} onChange={(e)=> {this.setState({dinner:e.target.value, errors: {...this.state.errors, dinner: '', meal: ''}, formError: ''})}} value={dinner}/>
-                                {this.state.errors.dinner && <p className="field-error" role="alert">{this.state.errors.dinner}</p>}
+                                <MealQuantityStepper
+                                    id="admin-order-dinner"
+                                    label="dinner"
+                                    value={dinner}
+                                    invalid={Boolean(this.state.errors.dinner)}
+                                    onChange={(value) => this.setState({
+                                        dinner: value,
+                                        errors: {...this.state.errors, dinner: '', meal: ''},
+                                        formError: '',
+                                    })}
+                                />
+                                {this.state.errors.dinner && <p id="admin-order-dinner-error" className="field-error" role="alert">{this.state.errors.dinner}</p>}
                             </div>
                         </div>
                         {this.state.errors.meal && <p className="field-error" role="alert">{this.state.errors.meal}</p>}
