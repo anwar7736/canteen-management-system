@@ -48,7 +48,7 @@ function getPanelApp(pathname: string): PanelApp | null {
     return {
       id: 'platform-admin',
       manifestId: '/platform/platform-admin-app',
-      installLabel: 'Install platform admin app',
+      installLabel: 'Install App',
       installedLabel: 'Platform admin app is installed.',
     };
   }
@@ -57,7 +57,7 @@ function getPanelApp(pathname: string): PanelApp | null {
     return {
       id: 'canteen-admin',
       manifestId: '/admin/admin-app',
-      installLabel: 'Install canteen admin app',
+      installLabel: 'Install App',
       installedLabel: 'Canteen admin app is installed.',
     };
   }
@@ -68,7 +68,7 @@ function getPanelApp(pathname: string): PanelApp | null {
       ? {
           id: 'canteen-member',
           manifestId: '/canteen-member-app',
-          installLabel: 'Install member app',
+          installLabel: 'Install App',
           installedLabel: 'Member app is installed.',
         }
       : null;
@@ -82,7 +82,7 @@ function getPanelApp(pathname: string): PanelApp | null {
   return {
     id: 'canteen-member',
     manifestId: '/canteen-member-app',
-    installLabel: 'Install member app',
+    installLabel: 'Install App',
     installedLabel: 'Member app is installed.',
   };
 }
