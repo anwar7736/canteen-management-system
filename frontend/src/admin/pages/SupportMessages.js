@@ -8,6 +8,8 @@ import {getFormError} from '../../utils/formValidation';
 import {useSupportRealtime} from '../../lib/support-realtime';
 import TypingIndicator from '../../components/TypingIndicator';
 import SupportMessageReceipt from '../../components/SupportMessageReceipt';
+import SupportChatMobileViewport from '../../components/SupportChatMobileViewport';
+import SupportVoiceInput from '../../components/SupportVoiceInput';
 import {formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview} from '../../lib/support-chat-ui';
 
 function SupportRealtimeListener({channels, onMessage, onTyping, onRead, onStatus}) {
@@ -28,6 +30,7 @@ class SupportMessages extends Component {
         loadingConversation: false,
         saving: false,
         composing: false,
+        voiceStopSignal: 0,
         error: '',
         fieldErrors: {},
         typingByConversation: {},
@@ -275,7 +278,7 @@ class SupportMessages extends Component {
         this.setState({fieldErrors, error: ''});
         if (Object.keys(fieldErrors).length) return;
 
-        this.setState({saving: true, error: ''});
+        this.setState((state) => ({saving: true, error: '', voiceStopSignal: state.voiceStopSignal + 1}));
         Axios.post(API.SupportConversations, {subject: subject.trim(), body: firstMessage.trim()})
             .then(({data}) => {
                 this.setState({
@@ -302,7 +305,7 @@ class SupportMessages extends Component {
         this.setState({fieldErrors, error: ''});
         if (Object.keys(fieldErrors).length) return;
 
-        this.setState({saving: true, error: ''});
+        this.setState((state) => ({saving: true, error: '', voiceStopSignal: state.voiceStopSignal + 1}));
         this.stopTyping();
         Axios.post(`${API.SupportConversations}/${activeConversation.id}/messages`, {body: reply.trim()})
             .then(({data}) => {
@@ -313,6 +316,16 @@ class SupportMessages extends Component {
                 saving: false,
                 error: getFormError(error, 'Unable to send your reply.'),
             }));
+    };
+
+    appendVoiceTranscript = (target, transcript) => {
+        this.setState((state) => ({
+            [target]: `${state[target]}${state[target].trim() ? ' ' : ''}${transcript}`.slice(0, 20000),
+            error: '',
+            fieldErrors: {...state.fieldErrors, [target]: ''},
+        }), () => {
+            if (target === 'reply') this.markTyping();
+        });
     };
 
     render() {
@@ -352,6 +365,7 @@ class SupportMessages extends Component {
                     onStatus={this.setRealtimeStatus}
                 />
                 <section className="support-chat-page">
+                    <SupportChatMobileViewport />
                     <header className="support-chat-heading">
                         <div className="support-chat-heading-copy">
                             <span className="support-chat-heading-mark" aria-hidden="true">
@@ -498,25 +512,31 @@ class SupportMessages extends Component {
                                                 />
                                                 {fieldErrors.subject && <span id="support-subject-error" className="field-error" role="alert">{fieldErrors.subject}</span>}
                                             </label>
-                                            <label className="support-messenger-field" htmlFor="support-first-message">
-                                                Message
-                                                <textarea
-                                                    id="support-first-message"
-                                                    autoFocus
-                                                    rows={5}
-                                                    maxLength={20000}
-                                                    value={firstMessage}
-                                                    onChange={(event) => this.setState({
-                                                        firstMessage: event.target.value,
-                                                        error: '',
-                                                        fieldErrors: {...this.state.fieldErrors, firstMessage: ''},
-                                                    })}
-                                                    aria-invalid={Boolean(fieldErrors.firstMessage)}
-                                                    aria-describedby={fieldErrors.firstMessage ? 'support-first-message-error' : undefined}
-                                                    required
-                                                />
+                                            <div className="support-messenger-field">
+                                                <label htmlFor="support-first-message">Message</label>
+                                                <div className="support-messenger-first-message-input">
+                                                    <textarea
+                                                        id="support-first-message"
+                                                        rows={5}
+                                                        maxLength={20000}
+                                                        value={firstMessage}
+                                                        onChange={(event) => this.setState({
+                                                            firstMessage: event.target.value,
+                                                            error: '',
+                                                            fieldErrors: {...this.state.fieldErrors, firstMessage: ''},
+                                                        })}
+                                                        aria-invalid={Boolean(fieldErrors.firstMessage)}
+                                                        aria-describedby={fieldErrors.firstMessage ? 'support-first-message-error' : undefined}
+                                                        required
+                                                    />
+                                                    <SupportVoiceInput
+                                                        onTranscript={(transcript) => this.appendVoiceTranscript('firstMessage', transcript)}
+                                                        disabled={saving}
+                                                        stopSignal={this.state.voiceStopSignal}
+                                                    />
+                                                </div>
                                                 {fieldErrors.firstMessage && <span id="support-first-message-error" className="field-error" role="alert">{fieldErrors.firstMessage}</span>}
-                                            </label>
+                                            </div>
                                             <div className="support-messenger-form-actions">
                                                 <button type="submit" disabled={saving} className="support-messenger-send support-messenger-send-label">
                                                     <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
@@ -606,9 +626,8 @@ class SupportMessages extends Component {
                                     )}
                                     {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}
                                     <form noValidate onSubmit={this.sendReply} className="support-messenger-composer">
-                                        <label className="support-messenger-input-wrap">
+                                        <div className="support-messenger-input-wrap">
                                             <textarea
-                                                autoFocus
                                                 value={reply}
                                                 onChange={(event) => {
                                                     const value = event.target.value;
@@ -633,7 +652,12 @@ class SupportMessages extends Component {
                                                 required
                                                 className="support-messenger-input"
                                             />
-                                        </label>
+                                            <SupportVoiceInput
+                                                onTranscript={(transcript) => this.appendVoiceTranscript('reply', transcript)}
+                                                disabled={saving}
+                                                stopSignal={this.state.voiceStopSignal}
+                                            />
+                                        </div>
                                         <button type="submit" disabled={saving || !reply.trim()} className="support-messenger-send" aria-label="Send reply" title="Send reply">
                                             <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
                                         </button>

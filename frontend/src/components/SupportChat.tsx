@@ -9,6 +9,7 @@ import { formatChatTime, formatMessageDay, formatMessageTime, getChatPreview } f
 import { useVoiceToText } from '../lib/use-voice-to-text';
 import SupportAvatar from './SupportAvatar';
 import TypingIndicator from './TypingIndicator';
+import SupportChatMobileViewport from './SupportChatMobileViewport';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators, type SupportConversationReadEvent } from '../lib/support-realtime';
 import SupportMessageReceipt from './SupportMessageReceipt';
 
@@ -393,6 +394,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
       {error && <p className="support-chat-alert" role="alert">{error}</p>}
 
       <div className="support-messenger">
+        <SupportChatMobileViewport />
         <aside className={`support-messenger-sidebar ${selectedId !== null || composing ? 'is-mobile-hidden' : ''}`}>
           <div className="support-messenger-sidebar-head">
             <div>
@@ -545,7 +547,6 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                     <div className="support-messenger-first-message-input">
                     <textarea
                       id="support-first-message"
-                      autoFocus
                       value={firstMessage}
                       onChange={(event) => {
                         setFirstMessage(event.target.value);
@@ -668,7 +669,6 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
               <form noValidate onSubmit={sendMessage} className="support-messenger-composer">
                 <div className="support-messenger-input-wrap">
                   <textarea
-                    autoFocus
                     value={reply}
                     onChange={(event) => {
                       setReply(event.target.value);

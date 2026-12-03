@@ -9,6 +9,7 @@ import { formatChatTime, formatMessageDay, formatMessageTime, getChatPreview } f
 import { useVoiceToText } from '../../lib/use-voice-to-text';
 import SupportAvatar from '../SupportAvatar';
 import SupportMessageReceipt from '../SupportMessageReceipt';
+import SupportChatMobileViewport from '../SupportChatMobileViewport';
 
 type SupportMessage = {
   id: number;
@@ -349,6 +350,7 @@ export default function PlatformSupport() {
           {error && <p className="support-chat-alert" role="alert">{error}</p>}
 
           <div className="support-messenger">
+            <SupportChatMobileViewport />
             <aside className={`support-messenger-sidebar ${selectedId !== null ? 'is-mobile-hidden' : ''}`}>
               <div className="support-messenger-sidebar-head">
                 <div>
@@ -542,7 +544,6 @@ export default function PlatformSupport() {
                   <form noValidate onSubmit={sendReply} className="support-messenger-composer">
                     <div className="support-messenger-input-wrap">
                       <textarea
-                        autoFocus
                         value={reply}
                         onChange={(event) => {
                           setReply(event.target.value);
