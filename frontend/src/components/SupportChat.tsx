@@ -482,7 +482,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                       </span>
                       {typingByConversation[conversation.id] && (
                         <TypingIndicator
-                          label={isMember ? 'Canteen admin is typing' : 'Member is typing'}
+                          label={isMember ? 'Canteen admin is typing' : `${contact} is typing`}
                           className="mt-1 text-xs"
                         />
                       )}
@@ -659,7 +659,9 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
               )}
               {typingByConversation[activeConversation.id] && (
                 <div className="support-chat-typing">
-                  <TypingIndicator label={isMember ? 'Canteen admin is typing' : 'Member is typing'} />
+                  <TypingIndicator
+                    label={isMember ? 'Canteen admin is typing' : `${activeConversation.creator?.name || 'Member'} is typing`}
+                  />
                 </div>
               )}
               {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}
