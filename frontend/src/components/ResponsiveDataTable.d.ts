@@ -16,6 +16,8 @@ export interface ResponsiveDataTableProps<T> {
     keyField?: string;
     pagination?: boolean;
     paginationPerPage?: number;
+    paginationRowsPerPageOptions?: number[];
+    noDataComponent?: ReactNode;
     noHeader?: boolean;
     selectableRows?: boolean;
     selectableRowsSingle?: boolean;

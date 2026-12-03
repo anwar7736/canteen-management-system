@@ -3,6 +3,7 @@ import cogoToast from '../utils/cogoToast';
 import API from '../api/API';
 import {Link, useNavigate} from 'react-router-dom';
 import Axios from 'axios';
+import ResponsiveDataTable from './ResponsiveDataTable';
 
 class AdminNotificationContent extends React.Component{
 	state = {
@@ -62,46 +63,53 @@ class AdminNotificationContent extends React.Component{
 				{child}
 			</Link>
 		) : child;
+		const columns = [
+			{
+				name: 'Status',
+				selector: row => row.status || '',
+				sortable: true,
+				format: row => (
+					<span className={`notification-status-badge ${row.status === 'Unread' || row.status === 'Latest' ? 'is-unread' : ''}`}>
+						{row.status}
+					</span>
+				),
+			},
+			{
+				name: 'Author',
+				selector: row => row.author_name || '',
+				sortable: true,
+			},
+			{
+				name: 'Title',
+				selector: row => row.msg_title || '',
+				sortable: true,
+				format: (row) => {
+					const id = getNotificationId(row);
+					return notificationLink(
+						row,
+						id,
+						<span className="notification-table-title">{row.msg_title}</span>
+					);
+				},
+			},
+			{
+				name: 'Published',
+				selector: row => `${row.create_date || ''} ${row.create_time || ''}`.trim(),
+				sortable: true,
+			},
+		];
 		return(
 				<>
 					<h2 className="text-center m-3 text-danger">All Notification From Admin</h2>
-					{notification_list.length === 0 && <p className="notification-empty">No notifications to display.</p>}
 					<div className="notification-table-wrap">
-						<table className="table notification-table">
-							<thead>
-								<tr><th>Status</th><th>Author</th><th>Title</th><th>Published</th></tr>
-							</thead>
-							<tbody>
-								{notification_list.map((notification) => {
-									const id = getNotificationId(notification);
-									return (
-										<tr key={id || `${notification.create_date}-${notification.msg_title}`}>
-											<td><span className={`notification-status-badge ${notification.status === 'Unread' || notification.status === 'Latest' ? 'is-unread' : ''}`}>{notification.status}</span></td>
-											<td>{notification.author_name}</td>
-											<td>{notificationLink(notification, id, <span className="notification-table-title">{notification.msg_title}</span>)}</td>
-											<td>{notification.create_date} {notification.create_time}</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</div>
-					<div className="notification-mobile-list">
-						{notification_list.map((notification) => {
-							const id = getNotificationId(notification);
-							const content = (
-								<div className="card notification-mobile-card">
-									<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
-									<div className="card-body">
-										<p>Status: {notification.status}</p>
-										<p>Author: {notification.author_name}</p>
-										<p>Title: {notification.msg_title}</p>
-										<p>Published: {notification.create_date} | {notification.create_time}</p>
-									</div>
-								</div>
-							);
-							return <div className="notification-mobile-item" key={id || `${notification.create_date}-${notification.msg_title}`}>{notificationLink(notification, id, content)}</div>;
-						})}
+						<ResponsiveDataTable
+							columns={columns}
+							data={notification_list}
+							keyField="id"
+							paginationPerPage={5}
+							paginationRowsPerPageOptions={[5, 10, 20, 50]}
+							noDataComponent="No notifications to display."
+						/>
 					</div>
 				</>
 			);

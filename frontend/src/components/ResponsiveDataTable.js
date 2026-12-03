@@ -203,7 +203,9 @@ function ResponsiveDataTable({columns = [], data = [], paginationPerPage = 5, ..
                     </article>
                 ))}
                 {filteredRows.length === 0 && (
-                    <div className="responsive-data-empty">{search ? 'No records match your search.' : 'There are no records to display.'}</div>
+                    <div className="responsive-data-empty">
+                        {search ? 'No records match your search.' : props.noDataComponent || 'There are no records to display.'}
+                    </div>
                 )}
                 {visibleCount < filteredRows.length && (
                     <button

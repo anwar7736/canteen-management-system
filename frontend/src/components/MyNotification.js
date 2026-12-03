@@ -4,6 +4,7 @@ import {Link} from 'react-router-dom';
 import Axios from 'axios';
 import {Button, Modal} from 'react-bootstrap';
 import SendMessage from './SendMessage';
+import ResponsiveDataTable from './ResponsiveDataTable';
 
 class MyNotification extends React.Component{
 	state = {
@@ -47,6 +48,39 @@ class MyNotification extends React.Component{
 			const id = Number(notification.notification_id ?? notification.id);
 			return Number.isSafeInteger(id) && id > 0 ? id : null;
 		};
+		const columns = [
+			{
+				name: 'Status',
+				selector: row => row.status || '',
+				sortable: true,
+				format: row => (
+					<span className={`notification-status-badge ${row.status === 'Unread' || row.status === 'Latest' ? 'is-unread' : ''}`}>
+						{row.status}
+					</span>
+				),
+			},
+			{
+				name: 'Author',
+				selector: row => row.author_name || '',
+				sortable: true,
+			},
+			{
+				name: 'Title',
+				selector: row => row.msg_title || '',
+				sortable: true,
+				format: row => {
+					const id = getNotificationId(row);
+					return id
+						? <Link className="notification-table-title" to={`/notification/${id}`}>{row.msg_title}</Link>
+						: row.msg_title;
+				},
+			},
+			{
+				name: 'Published',
+				selector: row => `${row.create_date || ''} ${row.create_time || ''}`.trim(),
+				sortable: true,
+			},
+		];
 		return(
 				<>
 					<div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mx-3 mt-3 mb-3">
@@ -55,47 +89,15 @@ class MyNotification extends React.Component{
 							Send message
 						</Button>
 					</div>
-					{notification_list.length === 0 && <p className="notification-empty">No notifications to display.</p>}
 					<div className="notification-table-wrap">
-						<table className="table notification-table">
-							<thead>
-								<tr><th>Status</th><th>Author</th><th>Title</th><th>Published</th></tr>
-							</thead>
-							<tbody>
-								{notification_list.map((notification) => {
-									const id = getNotificationId(notification);
-									return (
-										<tr key={id || `${notification.author_id}-${notification.create_date}-${notification.msg_title}`}>
-											<td><span className={`notification-status-badge ${notification.status === 'Unread' || notification.status === 'Latest' ? 'is-unread' : ''}`}>{notification.status}</span></td>
-											<td>{notification.author_name}</td>
-											<td>{id ? <Link className="notification-table-title" to={`/notification/${id}`}>{notification.msg_title}</Link> : notification.msg_title}</td>
-											<td>{notification.create_date} {notification.create_time}</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</div>
-					<div className="notification-mobile-list">
-						{notification_list.map((notification) => {
-							const id = getNotificationId(notification);
-							const content = (
-								<div className="card notification-mobile-card">
-									<div className={notification.status === 'Unread' || notification.status === 'Latest' ? 'unread-msg' : ''}></div>
-									<div className="card-body">
-										<p>Status: {notification.status}</p>
-										<p>Author: {notification.author_name}</p>
-										<p>Title: {notification.msg_title}</p>
-										<p>Published: {notification.create_date} | {notification.create_time}</p>
-									</div>
-								</div>
-							);
-							return (
-								<div className="notification-mobile-item" key={id || `${notification.author_id}-${notification.create_date}-${notification.msg_title}`}>
-									{id ? <Link to={`/notification/${id}`} className="notification-list-link">{content}</Link> : content}
-								</div>
-							);
-						})}
+						<ResponsiveDataTable
+							columns={columns}
+							data={notification_list}
+							keyField="id"
+							paginationPerPage={5}
+							paginationRowsPerPageOptions={[5, 10, 20, 50]}
+							noDataComponent="No notifications to display."
+						/>
 					</div>
 					<Modal
 						show={this.state.showSendMessageModal}

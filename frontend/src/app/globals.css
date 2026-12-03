@@ -3393,31 +3393,7 @@ body {
 
 .notification-table-wrap {
   width: min(100% - 32px, 1100px);
-  margin: 0 auto 40px;
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.notification-table {
-  min-width: 680px;
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.notification-table th,
-.notification-table td {
-  padding: 14px 16px;
-  border-color: var(--border);
-  vertical-align: middle;
-}
-
-.notification-table th {
-  color: var(--text-secondary);
-  font-size: 12px;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  margin: 0 auto 32px;
 }
 
 .notification-status-badge {
@@ -3433,16 +3409,6 @@ body {
 .notification-status-badge.is-unread {
   background: rgb(16 185 129 / 14%);
   color: var(--accent-strong);
-}
-
-.notification-mobile-list {
-  display: none;
-}
-
-.notification-empty {
-  margin: 24px auto;
-  color: var(--text-secondary);
-  text-align: center;
 }
 
 .notification-detail-shell {
@@ -3527,35 +3493,7 @@ body {
 
 @media (max-width: 767px) {
   .notification-table-wrap {
-    display: none;
-  }
-
-  .notification-mobile-list {
-    display: block;
     width: min(100% - 24px, 520px);
-    margin: 0 auto 32px;
-  }
-
-  .notification-mobile-item {
-    margin: 12px 0;
-  }
-
-  .notification-mobile-card {
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: var(--surface);
-    color: var(--text-primary);
-  }
-
-  .notification-mobile-card .card-body p {
-    margin-bottom: 10px;
-    overflow-wrap: anywhere;
-  }
-
-  .notification-mobile-card .card-body p:last-child {
-    margin-bottom: 0;
-    color: var(--text-secondary);
-    font-size: 13px;
   }
 }
 
