@@ -282,8 +282,15 @@ export default function PlatformNotifications() {
             <h2 className="m-0 text-xl font-extrabold">Inbox</h2>
             <p className="mb-0 mt-1 text-sm text-slate-400">{notifications.total} notification(s)</p>
           </div>
-          <Button variant="success" onClick={openNoticeModal}>
-            Send to all tenant admins
+          <Button
+            variant="success"
+            size="sm"
+            className="message-send-trigger"
+            onClick={openNoticeModal}
+            aria-label="Send notice to all active tenant admins"
+            title="Send notice to all active tenant admins"
+          >
+            Send notice
           </Button>
         </div>
 
@@ -381,7 +388,7 @@ export default function PlatformNotifications() {
                 <h3 className="mb-1 text-base font-bold">{noticeDraft.title}</h3>
                 <p className="m-0 whitespace-pre-wrap break-words text-sm text-slate-300">{noticeDraft.body}</p>
               </div>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="message-form-actions flex flex-wrap justify-end gap-2">
                 <Button variant="outline-secondary" disabled={noticeBusy} onClick={() => setNoticeDraft(null)}>
                   Edit message
                 </Button>
@@ -428,7 +435,7 @@ export default function PlatformNotifications() {
                 />
                 {noticeErrors.body && <p id="platform-notice-body-error" className="mt-1 text-sm text-red-300" role="alert">{noticeErrors.body}</p>}
               </div>
-              <div className="flex justify-end">
+              <div className="message-form-actions flex justify-end">
                 <Button type="submit" variant="success" disabled={noticeBusy}>
                   {noticeBusy ? 'Preparing…' : 'Review notice'}
                 </Button>

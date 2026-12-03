@@ -739,7 +739,7 @@ export default function PlatformTenantDetails({ tenantId }: { tenantId: string }
                   setAuditsPage(1);
                 }} />
               </label>
-              <button type="button" className="platform-filter" onClick={() => {
+              <button type="button" className="platform-filter platform-date-reset" onClick={() => {
                 setAuditDateRange(getCurrentMonthDateRange());
                 setAuditsPage(1);
               }}>Reset dates</button>

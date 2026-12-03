@@ -173,7 +173,7 @@ export default function PlatformPayments() {
                 setPage(1);
               }} />
             </label>
-            <button type="button" className="platform-filter" onClick={() => {
+            <button type="button" className="platform-filter platform-date-reset" onClick={() => {
               setDateRange(getCurrentMonthDateRange());
               setPage(1);
             }}>Reset dates</button>

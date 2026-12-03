@@ -51,7 +51,7 @@ class MyNotification extends React.Component{
 				<>
 					<div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mx-3 mt-3 mb-3">
 						<h2 className="text-danger mb-0">Messages</h2>
-						<Button onClick={this.openSendMessageModal}>
+						<Button className="message-send-trigger align-self-end" size="sm" onClick={this.openSendMessageModal}>
 							Send message
 						</Button>
 					</div>

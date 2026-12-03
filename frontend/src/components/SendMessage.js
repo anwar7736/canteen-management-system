@@ -99,7 +99,7 @@ SendMessage=(e)=>{
 						   {this.state.errors.msg_body && <Form.Control.Feedback type="invalid">{this.state.errors.msg_body}</Form.Control.Feedback>}
 						  </Form.Group>
 						  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-						  <Button disabled={this.state.isDisabled} variant="success" className="btn-block" type="submit">
+						  <Button disabled={this.state.isDisabled} variant="success" className="btn-block mt-3 message-form-submit" type="submit">
 						  {this.state.isDisabled ? 'Sending...' : this.props.inModal ? 'Send message' : this.state.submitBtn}
 						  </Button><br/>
 						    {!this.props.inModal && <Link to="/">

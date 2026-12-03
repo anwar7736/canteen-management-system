@@ -3,9 +3,10 @@
 import { FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Axios from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faPlus, faStop } from '@fortawesome/free-solid-svg-icons';
 import API from '../api/API';
 import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../lib/support-chat-ui';
+import { useVoiceToText } from '../lib/use-voice-to-text';
 import TypingIndicator from './TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../lib/support-realtime';
 
@@ -201,6 +202,26 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
     ? null
     : `${isMember ? API.MemberSupportConversations : API.TenantMemberConversations}/${selectedId}/typing`;
   const [markTyping, stopTyping] = useSupportTyping(typingEndpoint, realtimeStatus === 'connected');
+  const appendVoiceTranscript = useCallback((transcript: string) => {
+    if (composing) {
+      setFirstMessage((current) => `${current}${current.trim() ? ' ' : ''}${transcript}`.slice(0, 20000));
+      setFieldErrors((current) => ({...current, firstMessage: ''}));
+      return;
+    }
+
+    setReply((current) => `${current}${current.trim() ? ' ' : ''}${transcript}`.slice(0, 20000));
+    setError('');
+    setFieldErrors((current) => ({...current, reply: ''}));
+    if (selectedId !== null) markTyping();
+  }, [composing, markTyping, selectedId]);
+  const {
+    listening: voiceInputActive,
+    error: voiceInputError,
+    interimText: voiceInterimText,
+    toggle: toggleVoiceInput,
+    stop: stopVoiceInput,
+    clearError: clearVoiceInputError,
+  } = useVoiceToText(appendVoiceTranscript);
   const filteredConversations = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     if (!query) return conversations.data;
@@ -222,7 +243,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
   const handleThreadScroll = () => {
     const thread = threadRef.current;
     if (!thread) return;
-    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 80;
+    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 1;
     isAtBottomRef.current = atBottom;
     setShowScrollToBottom(!atBottom);
   };
@@ -239,6 +260,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    stopVoiceInput();
     const nextFieldErrors: Record<string, string> = {};
     if (composing && isMember) {
       if (!subject.trim()) nextFieldErrors.subject = 'Enter a subject.';
@@ -341,6 +363,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                 type="button"
                 className="support-messenger-new"
                 onClick={() => {
+                  stopVoiceInput();
                   setSelectedId(null);
                   setActiveConversation(null);
                   setComposing(true);
@@ -378,6 +401,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                     type="button"
                     key={conversation.id}
                     onClick={() => {
+                      stopVoiceInput();
                       setComposing(false);
                       setActiveConversation(null);
                       setLoadingConversation(true);
@@ -432,7 +456,10 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                 <button
                   type="button"
                   className="support-messenger-back"
-                  onClick={() => setComposing(false)}
+                  onClick={() => {
+                    stopVoiceInput();
+                    setComposing(false);
+                  }}
                   aria-label="Back to conversations"
                 >
                   <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
@@ -462,12 +489,15 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                     />
                     {fieldErrors.subject && <span id="support-subject-error" className="field-error" role="alert">{fieldErrors.subject}</span>}
                   </label>
-                  <label className="support-messenger-field">
-                    Message
+                  <div className="support-messenger-field">
+                    <label htmlFor="support-first-message">Message</label>
+                    <div className="support-messenger-first-message-input">
                     <textarea
+                      id="support-first-message"
                       value={firstMessage}
                       onChange={(event) => {
                         setFirstMessage(event.target.value);
+                        clearVoiceInputError();
                         setFieldErrors((current) => ({...current, firstMessage: ''}));
                       }}
                       aria-invalid={Boolean(fieldErrors.firstMessage)}
@@ -475,8 +505,26 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                       maxLength={20000}
                       required
                     />
+                    <button
+                      type="button"
+                      className={`support-messenger-voice ${voiceInputActive ? 'is-listening' : ''}`}
+                      onClick={toggleVoiceInput}
+                      disabled={sending}
+                      aria-label={voiceInputActive ? 'Stop voice input' : 'Start voice input'}
+                      aria-pressed={voiceInputActive}
+                      title={voiceInputActive ? 'Stop voice input' : 'Speak in Bangla'}
+                    >
+                      <FontAwesomeIcon icon={voiceInputActive ? faStop : faMicrophone} aria-hidden="true" />
+                    </button>
+                    </div>
+                    {(voiceInputActive || voiceInterimText) && (
+                      <span className="support-messenger-voice-feedback" role="status">
+                        {voiceInputActive ? 'Listening…' : 'Transcribing…'} {voiceInterimText}
+                      </span>
+                    )}
+                    {voiceInputError && <span className="support-messenger-voice-error" role="alert">{voiceInputError}</span>}
                     {fieldErrors.firstMessage && <span id="support-first-message-error" className="field-error" role="alert">{fieldErrors.firstMessage}</span>}
-                  </label>
+                  </div>
                   <div className="support-messenger-form-actions">
                     <button type="submit" disabled={sending} className="support-messenger-send support-messenger-send-label">
                       <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
@@ -561,12 +609,13 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
               )}
               {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}
               <form noValidate onSubmit={sendMessage} className="support-messenger-composer">
-                <label className="support-messenger-input-wrap">
+                <div className="support-messenger-input-wrap">
                   <textarea
                     value={reply}
                     onChange={(event) => {
                       setReply(event.target.value);
                       setError('');
+                      clearVoiceInputError();
                       setFieldErrors((current) => ({...current, reply: ''}));
                       if (event.target.value.trim()) markTyping();
                       else stopTyping();
@@ -586,11 +635,28 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                     placeholder="Write a message…"
                     className="support-messenger-input"
                   />
-                </label>
+                  <button
+                    type="button"
+                    className={`support-messenger-voice ${voiceInputActive ? 'is-listening' : ''}`}
+                    onClick={toggleVoiceInput}
+                    disabled={sending}
+                    aria-label={voiceInputActive ? 'Stop voice input' : 'Start voice input'}
+                    aria-pressed={voiceInputActive}
+                    title={voiceInputActive ? 'Stop voice input' : 'Speak in Bangla'}
+                  >
+                    <FontAwesomeIcon icon={voiceInputActive ? faStop : faMicrophone} aria-hidden="true" />
+                  </button>
+                </div>
                 <button type="submit" disabled={sending || !reply.trim()} className="support-messenger-send" aria-label="Send message" title="Send message">
                   <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
                 </button>
               </form>
+              {(voiceInputActive || voiceInterimText) && (
+                <p className="support-messenger-voice-feedback" role="status">
+                  {voiceInputActive ? 'Listening…' : 'Transcribing…'} {voiceInterimText}
+                </p>
+              )}
+              {voiceInputError && <p className="support-messenger-voice-error" role="alert">{voiceInputError}</p>}
               <div className="support-messenger-hint">Enter to send · Shift + Enter for a new line</div>
             </>
           ) : loadingConversation ? (

@@ -364,7 +364,7 @@ EditNotification=()=>{
 				<div className="container-fluid p-3 p-md-4">
 			<div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
 				<h4 className="text-danger mb-0">Messages</h4>
-				<Button variant="primary" onClick={this.openSendModal}>Send message</Button>
+				<Button variant="primary" size="sm" className="message-send-trigger align-self-end" onClick={this.openSendModal}>Send message</Button>
 			</div>
 			<hr/>
 			<Modal centered scrollable animation={false} size="lg" show={showSendModal} onHide={this.closeSendModal}>
@@ -415,7 +415,7 @@ EditNotification=()=>{
 					{this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-			      <div className="notification-form-actions d-flex align-items-center gap-2 mt-3">
+			      <div className="notification-form-actions message-form-actions d-flex align-items-center gap-2 mt-3">
 			        <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
 				    <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary">Clear</button>
 			      </div>
@@ -459,7 +459,7 @@ EditNotification=()=>{
 					{this.state.errors.email_body && <p className="field-error" role="alert">{this.state.errors.email_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
-			      <div className="notification-form-actions d-flex align-items-center gap-2 mt-3">
+			      <div className="notification-form-actions message-form-actions d-flex align-items-center gap-2 mt-3">
 			        <button type="submit" className="btn btn-success" disabled={this.state.isDisabled}>Send</button>
 			        <button type="button" onClick={this.clearForm} className="btn btn-outline-secondary">Clear</button>
 			      </div>

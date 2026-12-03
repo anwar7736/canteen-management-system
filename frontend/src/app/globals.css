@@ -79,6 +79,18 @@ body {
   transition: background-color 180ms ease, color 180ms ease;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+select,
+select option {
+  background-color: var(--surface);
+  color: var(--text-primary);
+}
+
 button,
 input,
 select,
@@ -605,7 +617,12 @@ html.dark .auth-error {
   color: #aebacc !important;
   font-size: 13px;
   font-weight: 550;
+  text-transform: capitalize;
   transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.sidebar-link[href="/admin/faqs"] {
+  text-transform: none;
 }
 
 .sidebar-link:hover,
@@ -1381,6 +1398,60 @@ a:focus-visible {
   flex-direction: column;
 }
 
+.assistant-widget-panel .assistant-widget-close {
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.assistant-widget-panel .assistant-widget-close:hover {
+  transform: none;
+  border-color: rgb(255 255 255 / 32%);
+  background: rgb(255 255 255 / 16%);
+}
+
+.assistant-widget-panel .assistant-widget-close:focus-visible {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+}
+
+.assistant-payment-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dark .assistant-payment-link {
+  color: #6ee7b7;
+}
+
+.assistant-payment-link:hover {
+  color: var(--accent);
+}
+
+.dark .assistant-payment-link:hover {
+  color: #a7f3d0;
+}
+
+.assistant-payment-link:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .assistant-widget--open .assistant-widget-panel {
   height: min(620px, 100%);
 }
@@ -1466,6 +1537,50 @@ a:focus-visible {
 .dark .form-control:disabled,
 .dark .page-link {
   border-color: var(--border);
+  background-color: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html.dark .form-control::placeholder,
+html.dark .form-select::placeholder,
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #aab8ca !important;
+  opacity: 1 !important;
+}
+
+.dark .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+  opacity: .9;
+}
+
+.dark .btn-close:hover {
+  opacity: 1;
+}
+
+.rdt_Pagination select {
+  min-height: 34px;
+  padding: 4px 26px 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--text-primary);
+}
+
+.dark .rdt_Pagination select,
+.dark .rdt_Pagination select option {
+  border-color: var(--border);
+  background-color: var(--surface-muted);
+  color: var(--text-primary);
+  color-scheme: dark;
+}
+
+.dark .dropdown-item {
+  color: var(--text-primary);
+}
+
+.dark .dropdown-item:hover,
+.dark .dropdown-item:focus {
   background-color: var(--surface-muted);
   color: var(--text-primary);
 }
@@ -2936,6 +3051,12 @@ body {
   background: var(--surface);
 }
 
+.report-date-filters button,
+.platform-date-reset,
+.responsive-data-search > span {
+  text-transform: capitalize;
+}
+
 .report-date-filters label {
   display: grid;
   min-width: 180px;
@@ -4348,9 +4469,62 @@ body {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
+.support-messenger-first-message-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.support-messenger-first-message-input textarea {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.support-messenger-voice {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.support-messenger-voice:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent-strong);
+}
+
+.support-messenger-voice.is-listening {
+  border-color: #be123c;
+  background: #be123c;
+  color: #fff;
+}
+
+.support-messenger-voice-feedback,
+.support-messenger-voice-error {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.support-messenger-voice-feedback {
+  color: var(--accent-strong);
+}
+
+.support-messenger-voice-error {
+  color: #e05260;
+}
+
 .support-messenger-input {
   width: 100%;
   min-width: 0;
+  flex: 1;
   max-height: 120px;
   resize: none;
   border: 0;
@@ -4363,6 +4537,24 @@ body {
 
 .support-messenger-input::placeholder {
   color: var(--text-secondary);
+}
+
+.message-send-trigger.btn {
+  min-height: 34px;
+  margin-left: auto;
+  padding: 5px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.message-form-submit,
+.message-form-actions {
+  margin-top: 12px !important;
+}
+
+.message-form-submit {
+  display: block;
 }
 
 .support-messenger-send {
@@ -4518,7 +4710,7 @@ body {
 .support-messenger-form-actions {
   display: flex;
   justify-content: flex-end;
-  padding-top: 4px;
+  margin-top: 12px;
 }
 
 .support-messenger-form-actions .support-messenger-send-label {

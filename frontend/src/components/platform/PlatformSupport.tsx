@@ -2,10 +2,11 @@
 
 import { Fragment, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faStop } from '@fortawesome/free-solid-svg-icons';
 import TypingIndicator from '../TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../../lib/support-realtime';
 import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../../lib/support-chat-ui';
+import { useVoiceToText } from '../../lib/use-voice-to-text';
 
 type SupportMessage = {
   id: number;
@@ -155,6 +156,7 @@ export default function PlatformSupport() {
     }
 
     let active = true;
+    setActiveConversation(null);
     setLoadingConversation(true);
     setError('');
     loadConversation(selectedId)
@@ -192,6 +194,20 @@ export default function PlatformSupport() {
     ? null
     : `/api/backend/platform/support/conversations/${selectedId}/typing`;
   const [markTyping, stopTyping] = useSupportTyping(typingEndpoint, realtimeStatus === 'connected');
+  const appendVoiceTranscript = useCallback((transcript: string) => {
+    setReply((current) => `${current}${current.trim() ? ' ' : ''}${transcript}`.slice(0, 20000));
+    setError('');
+    setReplyError('');
+    if (selectedId !== null) markTyping();
+  }, [markTyping, selectedId]);
+  const {
+    listening: voiceInputActive,
+    error: voiceInputError,
+    interimText: voiceInterimText,
+    toggle: toggleVoiceInput,
+    stop: stopVoiceInput,
+    clearError: clearVoiceInputError,
+  } = useVoiceToText(appendVoiceTranscript);
   const filteredConversations = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     if (!query) return conversations.data;
@@ -213,7 +229,7 @@ export default function PlatformSupport() {
   const handleThreadScroll = () => {
     const thread = threadRef.current;
     if (!thread) return;
-    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 80;
+    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 1;
     isAtBottomRef.current = atBottom;
     setShowScrollToBottom(!atBottom);
   };
@@ -230,6 +246,7 @@ export default function PlatformSupport() {
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    stopVoiceInput();
     if (selectedId === null) return;
     if (!reply.trim()) {
       setReplyError('Enter a reply before sending.');
@@ -335,6 +352,9 @@ export default function PlatformSupport() {
                         type="button"
                         key={conversation.id}
                         onClick={() => {
+                          stopVoiceInput();
+                          setActiveConversation(null);
+                          setLoadingConversation(true);
                           setSelectedId(conversation.id);
                           setConversationReloadKey((current) => current + 1);
                           setReplyError('');
@@ -480,13 +500,14 @@ export default function PlatformSupport() {
                   )}
                   {replyError && <p id="platform-support-reply-error" className="field-error mx-3 mb-1" role="alert">{replyError}</p>}
                   <form noValidate onSubmit={sendReply} className="support-messenger-composer">
-                    <label className="support-messenger-input-wrap">
+                    <div className="support-messenger-input-wrap">
                       <textarea
                         value={reply}
                         onChange={(event) => {
                           setReply(event.target.value);
                           setError('');
                           setReplyError('');
+                          clearVoiceInputError();
                           if (event.target.value.trim()) markTyping();
                           else stopTyping();
                         }}
@@ -505,11 +526,28 @@ export default function PlatformSupport() {
                         required
                         className="support-messenger-input"
                       />
-                    </label>
+                      <button
+                        type="button"
+                        className={`support-messenger-voice ${voiceInputActive ? 'is-listening' : ''}`}
+                        onClick={toggleVoiceInput}
+                        disabled={sending}
+                        aria-label={voiceInputActive ? 'Stop voice input' : 'Start voice input'}
+                        aria-pressed={voiceInputActive}
+                        title={voiceInputActive ? 'Stop voice input' : 'Speak in Bangla'}
+                      >
+                        <FontAwesomeIcon icon={voiceInputActive ? faStop : faMicrophone} aria-hidden="true" />
+                      </button>
+                    </div>
                     <button type="submit" className="support-messenger-send" disabled={sending || !reply.trim()} aria-label="Send reply" title="Send reply">
                       <FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />
                     </button>
                   </form>
+                  {(voiceInputActive || voiceInterimText) && (
+                    <p className="support-messenger-voice-feedback" role="status">
+                      {voiceInputActive ? 'Listening…' : 'Transcribing…'} {voiceInterimText}
+                    </p>
+                  )}
+                  {voiceInputError && <p className="support-messenger-voice-error" role="alert">{voiceInputError}</p>}
                   <div className="support-messenger-hint">Enter to send · Shift + Enter for a new line</div>
                 </>
               ) : (

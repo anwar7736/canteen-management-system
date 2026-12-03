@@ -1,11 +1,13 @@
 'use client';
 
-import { FormEvent, Fragment, useEffect, useRef, useState } from 'react';
+import { FormEvent, Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Axios from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCheck, faComments, faMicrophone, faPaperPlane, faStop, faUtensils, faXmark } from '@fortawesome/free-solid-svg-icons';
+import Image from 'next/image';
 import { Link } from 'react-router-dom';
 import API from '../api/API';
+import { useVoiceToText } from '../lib/use-voice-to-text';
 import TypingIndicator from './TypingIndicator';
 
 type OrderDraft = {
@@ -271,36 +273,6 @@ type AssistantReply = {
 
 type AssistantPanel = 'member' | 'tenant-admin' | 'platform-admin';
 
-type SpeechRecognitionResultLike = {
-  isFinal: boolean;
-  0: {transcript: string};
-};
-
-type SpeechRecognitionEventLike = {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-};
-
-type SpeechRecognitionErrorLike = {
-  error: string;
-};
-
-type SpeechRecognitionLike = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorLike) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-type SpeechRecognitionWindow = Window & {
-  SpeechRecognition?: new () => SpeechRecognitionLike;
-  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-};
-
 function getErrorMessage(error: unknown, fallback: string): string {
   if (Axios.isAxiosError(error)) {
     const body = error.response?.data as {message?: unknown} | undefined;
@@ -365,10 +337,6 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
   const isPlatformAdmin = panel === 'platform-admin';
   const canReport = !isPlatformAdmin;
   const [open, setOpen] = useState(false);
-  const [voiceInputActive, setVoiceInputActive] = useState(false);
-  const [voiceInputError, setVoiceInputError] = useState('');
-  const [voiceInterimText, setVoiceInterimText] = useState('');
-  const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     createMessage(
       'assistant',
@@ -380,6 +348,19 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
     ),
   ]);
   const [input, setInput] = useState('');
+  const appendVoiceTranscript = useCallback((transcript: string) => {
+    setInput((current) => `${current}${current.trim() ? ' ' : ''}${transcript}`.slice(0, 2000));
+  }, []);
+  const {
+    listening: voiceInputActive,
+    error: voiceInputError,
+    interimText: voiceInterimText,
+    toggle: toggleVoiceInput,
+    stop: stopVoiceInput,
+  } = useVoiceToText(
+    appendVoiceTranscript,
+    'Voice input is not supported by this browser. You can type your request instead.'
+  );
   const [busy, setBusy] = useState(false);
   const [deliveryCharge, setDeliveryCharge] = useState<number | null>(null);
   const [deliveryChargeError, setDeliveryChargeError] = useState('');
@@ -410,69 +391,6 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
   const [tenantStatusTotal, setTenantStatusTotal] = useState(0);
   const [searchingTenantStatus, setSearchingTenantStatus] = useState(false);
   const [tenantStatusSearchError, setTenantStatusSearchError] = useState('');
-
-  useEffect(() => () => {
-    speechRecognitionRef.current?.stop();
-  }, []);
-
-  function stopVoiceInput() {
-    speechRecognitionRef.current?.stop();
-  }
-
-  function toggleVoiceInput() {
-    setVoiceInputError('');
-    if (voiceInputActive) {
-      stopVoiceInput();
-      return;
-    }
-
-    const speechWindow = window as SpeechRecognitionWindow;
-    const SpeechRecognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceInputError('Voice input is not supported by this browser. You can type your request instead.');
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'bn-BD';
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.onresult = (event) => {
-      let finalTranscript = '';
-      let interimTranscript = '';
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        const result = event.results[index];
-        if (result.isFinal) finalTranscript += result[0].transcript;
-        else interimTranscript += result[0].transcript;
-      }
-
-      if (finalTranscript.trim()) {
-        setInput((current) => `${current}${current.trim() ? ' ' : ''}${finalTranscript.trim()}`.slice(0, 2000));
-      }
-      setVoiceInterimText(interimTranscript);
-    };
-    recognition.onerror = (event) => {
-      setVoiceInputError(event.error === 'not-allowed'
-        ? 'Microphone access was denied. Allow microphone access or type your request.'
-        : 'Voice input could not be completed. Please try again or type your request.');
-      setVoiceInputActive(false);
-      setVoiceInterimText('');
-      speechRecognitionRef.current = null;
-    };
-    recognition.onend = () => {
-      setVoiceInputActive(false);
-      setVoiceInterimText('');
-      speechRecognitionRef.current = null;
-    };
-
-    try {
-      recognition.start();
-      speechRecognitionRef.current = recognition;
-      setVoiceInputActive(true);
-    } catch {
-      setVoiceInputError('Voice input could not be started. Check microphone access or type your request.');
-    }
-  }
 
   async function searchNoticeTenants(page = 1, append = false) {
     if (!isPlatformAdmin || searchingTenants) return;
@@ -1197,7 +1115,7 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
                 stopVoiceInput();
                 setOpen(false);
               }}
-              className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white/10"
+              className="assistant-widget-close grid h-9 w-9 place-items-center"
               aria-label="Close assistant"
             >
               <FontAwesomeIcon icon={faXmark} />
@@ -1213,7 +1131,7 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
               <button
                 type="button"
                 onClick={togglePaymentHelper}
-                className="text-xs font-semibold text-emerald-700 underline"
+                className="assistant-payment-link"
                 aria-expanded={paymentHelperOpen}
               >
                 {isMember ? 'Payment issue? Diagnose a recent payment' : 'Payment issue? Review a recent payment'}
@@ -2149,7 +2067,13 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
           aria-label="Open canteen assistant"
           className="grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-xl text-white shadow-lg transition hover:bg-emerald-700"
         >
-          <FontAwesomeIcon icon={faComments} />
+          <Image
+            src="/support.jpg"
+            alt=""
+            width={56}
+            height={56}
+            className="h-full w-full rounded-full object-cover"
+          />
         </button>
       )}
     </div>

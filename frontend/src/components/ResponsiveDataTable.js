@@ -133,7 +133,7 @@ function ResponsiveDataTable({columns = [], data = [], paginationPerPage = 5, ..
         <div className="responsive-data-table">
             <div className="responsive-data-toolbar">
                 <label className="responsive-data-search">
-                    <span>Search table</span>
+                    <span>Search Table</span>
                     <input
                         type="search"
                         value={search}
