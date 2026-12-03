@@ -248,6 +248,10 @@ class N8nAssistantService
                 abort(502, 'The assistant service returned an invalid action draft.');
             }
 
+            // the model's schema makes it send every field, with null (or "") for those it is not changing: leave them
+            // out, or "change only the lunch rate" is rejected because dinner_rate is there but empty
+            $actionDraft = array_filter($actionDraft, fn ($value) => $value !== null && $value !== '');
+
             $action = $actionDraft['action'] ?? null;
             $actionRules = [
                 'action' => ['required', Rule::in($allowedActions)],

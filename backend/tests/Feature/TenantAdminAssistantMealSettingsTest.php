@@ -164,6 +164,41 @@ class TenantAdminAssistantMealSettingsTest extends TestCase
             ->assertJsonPath('action_draft.day', 'Monday');
     }
 
+    // Gemini's schema makes it send every field, with null for those that are not changing
+    public function test_tenant_assistant_accepts_a_partial_meal_rate_draft_with_empty_fields(): void
+    {
+        config([
+            'services.n8n_assistant.webhook_url' => 'https://n8n.example/webhook/canteen-assistant',
+            'services.n8n_assistant.webhook_token' => 'test-webhook-token',
+        ]);
+        Http::fake([
+            'https://n8n.example/webhook/canteen-assistant' => Http::response([
+                'type' => 'action_draft',
+                'message' => 'Review the lunch rate before saving it.',
+                'order_draft' => null,
+                'report_draft' => null,
+                'action_draft' => [
+                    'action' => 'update_meal_rate',
+                    'title' => null,
+                    'status' => null,
+                    'lunch_rate' => 100,
+                    'dinner_rate' => null,
+                    'lunch_expiry_time' => null,
+                    'dinner_expiry_time' => '',
+                ],
+            ]),
+        ]);
+
+        $this->withHeader('X-Tenant-Slug', $this->tenantSlug)
+            ->postJson('/api/tenant/assistant/message', [
+                'messages' => [['role' => 'user', 'content' => 'Dupurer meal rate 100tk kore dao']],
+            ])
+            ->assertOk()
+            ->assertJsonPath('action_draft.action', 'update_meal_rate')
+            ->assertJsonPath('action_draft.lunch_rate', 100)
+            ->assertJsonMissingPath('action_draft.dinner_rate');
+    }
+
     private function draft(array $payload)
     {
         return $this->withHeader('X-Tenant-Slug', $this->tenantSlug)
