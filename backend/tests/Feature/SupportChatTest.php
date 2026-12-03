@@ -238,6 +238,53 @@ class SupportChatTest extends TestCase
         });
     }
 
+    // real bearer tokens on purpose: Sanctum::actingAs() signs a user in even on a route that has lost its auth middleware
+    public function test_member_support_routes_require_a_signed_in_member(): void
+    {
+        $headers = ['X-Tenant-Slug' => $this->tenant->slug];
+        $this->withHeaders($headers)->getJson('/api/user/support/conversations')->assertUnauthorized();
+
+        $member = $this->createUser('user', 'token-member');
+        $token = $member->createToken('test', ['user'])->plainTextToken;
+        $this->withHeaders($headers + ['Authorization' => 'Bearer '.$token])
+            ->postJson('/api/user/support/conversations', ['subject' => 'Token chat', 'body' => 'Hello admin.'])
+            ->assertCreated()
+            ->assertJsonPath('messages.0.body', 'Hello admin.');
+    }
+
+    public function test_platform_admin_authorizes_its_support_channel_without_a_tenant_slug(): void
+    {
+        app(PusherConfiguration::class)->save('123456', 'test-key', 'test-secret', 'mt1', false, false);
+        $admin = $this->createUser('admin', 'slugless-tenant-admin');
+        app(TenantContext::class)->setPlatformContext();
+        $platformAdmin = User::withoutGlobalScopes()->forceCreate([
+            'tenant_id' => null,
+            'name' => 'Platform Boss',
+            'username' => 'channel-platform-admin',
+            'email' => 'channel-platform-admin@example.test',
+            'phone' => '01700000099',
+            'token_no' => 999001,
+            'role' => 'platform_admin',
+            'status' => 'active',
+            'password' => 'correct-password',
+        ]);
+        $this->assertNull($platformAdmin->tenant_id);
+        $payload = ['socket_id' => '1234.5678', 'channel_name' => 'private-platform-support'];
+        $platformToken = $platformAdmin->createToken('test', ['platform_admin'])->plainTextToken;
+        $adminToken = $admin->createToken('test', ['admin'])->plainTextToken;
+        $this->withoutHeader('X-Tenant-Slug'); // the platform panel sends none (the base test case adds one)
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$platformToken])
+            ->postJson('/api/broadcasting/auth', $payload)
+            ->assertOk()
+            ->assertJsonStructure(['auth']);
+
+        auth()->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer '.$adminToken])
+            ->postJson('/api/broadcasting/auth', $payload)
+            ->assertStatus(400);
+    }
+
     private function createUser(string $role, string $username, ?Tenant $tenant = null): User
     {
         return User::create([

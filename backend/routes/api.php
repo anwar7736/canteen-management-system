@@ -207,8 +207,8 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'owned.api'])->group(functio
     Route::get('/SetReadStatus/{user_id}/{notification_id}', [NotificationController::class, 'SetReadStatus']);
 });
 
-Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:user', 'owned.api'])
-    ->middleware(ApplyPlatformBroadcastSettings::class)
+// one list: a second ->middleware() call would replace the first and leave these routes without a signed-in user
+Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:user', 'owned.api', ApplyPlatformBroadcastSettings::class])
     ->prefix('user/support/conversations')
     ->group(function () {
         Route::get('/', [SupportMessageController::class, 'memberIndex']);

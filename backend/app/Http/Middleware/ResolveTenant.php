@@ -35,6 +35,15 @@ class ResolveTenant
         }
 
         $slug = $request->header('X-Tenant-Slug');
+        // the platform admin belongs to no canteen: authorising its private realtime channels needs no slug
+        if ($request->is('api/broadcasting/auth') && (!is_string($slug) || $slug === '')) {
+            app(TenantContext::class)->setPlatformContext();
+            $user = auth('sanctum')->user();
+            if ($user && $user->role === 'platform_admin' && $user->tenant_id === null) {
+                return $next($request);
+            }
+            abort(400, 'A tenant slug is required.');
+        }
         if (!is_string($slug) || $slug === '') {
             abort(400, 'A tenant slug is required.');
         }
