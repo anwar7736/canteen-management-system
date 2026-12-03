@@ -3,7 +3,7 @@
 import { FormEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Axios from 'axios';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus } from '@fortawesome/free-solid-svg-icons';
 import API from '../api/API';
 import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../lib/support-chat-ui';
 import TypingIndicator from './TypingIndicator';
@@ -30,6 +30,7 @@ type Conversation = {
   subject: string;
   status: string;
   messages_count?: number;
+  unread_count?: number;
   messages?: SupportMessage[];
   creator?: {name: string; username: string} | null;
   latest_message?: ConversationPreview | null;
@@ -76,7 +77,9 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [tenantSlug, setTenantSlug] = useState('');
   const [search, setSearch] = useState('');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const isAtBottomRef = useRef(true);
   const conversationLoadVersionRef = useRef(0);
   const {typingByConversation, handleTyping} = useSupportTypingIndicators(isMember ? 'user' : 'admin');
 
@@ -99,6 +102,22 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
     const {data} = await Axios.get(endpoint);
     if (!isConversation(data)) throw new Error('The conversation response was invalid.');
     if (requestVersion === conversationLoadVersionRef.current) setActiveConversation(data);
+  }, [isMember]);
+
+  const markConversationRead = useCallback(async (id: number) => {
+    const endpoint = isMember
+      ? `${API.MemberSupportConversations}/${id}/read`
+      : `${API.TenantMemberConversations}/${id}/read`;
+    const {data} = await Axios.post(endpoint);
+    if (!data || !Number.isInteger(data.unread_count)) {
+      throw new Error('The conversation read status response was invalid.');
+    }
+    setConversations((current) => ({
+      ...current,
+      data: current.data.map((conversation) => conversation.id === id
+        ? {...conversation, unread_count: data.unread_count}
+        : conversation),
+    }));
   }, [isMember]);
 
   useEffect(() => {
@@ -134,13 +153,14 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
 
     let active = true;
     loadConversation(selectedId)
+      .then(() => active ? markConversationRead(selectedId) : undefined)
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load this conversation.');
       });
     return () => {
       active = false;
     };
-  }, [loadConversation, selectedId]);
+  }, [loadConversation, markConversationRead, selectedId]);
 
   const realtimeChannels = useMemo(() => {
     const channels: string[] = [];
@@ -152,15 +172,19 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
   }, [conversations.data, isMember, selectedId, tenantSlug]);
 
   const handleRealtimeMessage = useCallback((event: {conversation_id: number}) => {
-    void loadConversations().catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : 'Unable to refresh the chat list.');
-    });
     if (event.conversation_id === selectedId) {
-      void loadConversation(selectedId).catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : 'Unable to refresh this conversation.');
+      void loadConversation(selectedId)
+        .then(() => markConversationRead(selectedId))
+        .then(() => loadConversations())
+        .catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : 'Unable to refresh this conversation.');
+        });
+    } else {
+      void loadConversations().catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : 'Unable to refresh the chat list.');
       });
     }
-  }, [loadConversation, loadConversations, selectedId]);
+  }, [loadConversation, loadConversations, markConversationRead, selectedId]);
 
   const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping);
   const typingEndpoint = selectedId === null
@@ -177,9 +201,31 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
     ));
   }, [conversations.data, search]);
 
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTo({top: thread.scrollHeight, behavior});
+    isAtBottomRef.current = true;
+    setShowScrollToBottom(false);
+  }, []);
+
+  const handleThreadScroll = () => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 80;
+    isAtBottomRef.current = atBottom;
+    setShowScrollToBottom(!atBottom);
+  };
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
-  }, [activeConversation?.id, activeConversation?.messages?.length]);
+    isAtBottomRef.current = true;
+    setShowScrollToBottom(false);
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (isAtBottomRef.current) scrollToBottom('smooth');
+    else setShowScrollToBottom(true);
+  }, [activeConversation?.id, activeConversation?.messages?.length, scrollToBottom]);
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -316,6 +362,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
             ) : filteredConversations.length > 0 ? (
               filteredConversations.map((conversation) => {
                 const contact = isMember ? 'Canteen admin' : conversation.creator?.name || 'Member';
+                const unreadCount = conversation.unread_count || 0;
                 return (
                   <button
                     type="button"
@@ -326,7 +373,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                       setSelectedId(conversation.id);
                       setFieldErrors({});
                     }}
-                    className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''}`}
+                    className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''} ${unreadCount > 0 ? 'is-unread' : ''}`}
                   >
                     <span className={`support-messenger-avatar ${isMember ? 'is-admin' : 'is-member'}`}>
                       {getChatInitials(contact)}
@@ -345,6 +392,11 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                         {contact}
                         <span aria-hidden="true">·</span>
                         {conversation.messages_count || 0} messages
+                        {unreadCount > 0 && (
+                          <span className="support-messenger-unread-badge" aria-label={`${unreadCount} unread messages`}>
+                            {unreadCount > 99 ? '99+' : unreadCount}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -449,7 +501,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                   {activeConversation.status}
                 </span>
               </header>
-              <div className="support-messenger-thread">
+              <div ref={threadRef} onScroll={handleThreadScroll} className="support-messenger-thread">
                 {messageList.length === 0 ? (
                   <div className="support-messenger-empty">
                     <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
@@ -476,7 +528,18 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                     </Fragment>
                   );
                 })}
-                <div ref={messagesEndRef} />
+                {showScrollToBottom && (
+                  <button
+                    type="button"
+                    className="support-messenger-scroll-bottom"
+                    onClick={() => scrollToBottom()}
+                    aria-label="Scroll to latest messages"
+                    title="Scroll to latest messages"
+                  >
+                    <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
+                    Latest messages
+                  </button>
+                )}
               </div>
               {typingByConversation[activeConversation.id] && (
                 <div className="support-chat-typing">

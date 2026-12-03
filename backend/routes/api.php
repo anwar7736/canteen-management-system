@@ -114,6 +114,8 @@ Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->
     Route::middleware(ApplyPlatformBroadcastSettings::class)->group(function () {
         Route::get('/support/conversations', [SupportMessageController::class, 'platformIndex']);
         Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'platformShow']);
+        Route::post('/support/conversations/{conversationId}/read', [SupportMessageController::class, 'platformMarkRead'])
+            ->middleware('throttle:60,1');
         Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'platformReply']);
         Route::post('/support/conversations/{conversationId}/typing', [SupportMessageController::class, 'platformTyping'])
             ->middleware('throttle:60,1');
@@ -214,6 +216,8 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:u
         Route::get('/', [SupportMessageController::class, 'memberIndex']);
         Route::post('/', [SupportMessageController::class, 'memberCreate'])->middleware('throttle:10,1');
         Route::get('/{conversationId}', [SupportMessageController::class, 'memberShow']);
+        Route::post('/{conversationId}/read', [SupportMessageController::class, 'memberMarkRead'])
+            ->middleware('throttle:60,1');
         Route::post('/{conversationId}/messages', [SupportMessageController::class, 'memberReply'])
             ->middleware('throttle:30,1');
         Route::post('/{conversationId}/typing', [SupportMessageController::class, 'memberTyping'])
@@ -231,11 +235,15 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
         Route::get('/support/conversations', [SupportMessageController::class, 'tenantIndex']);
         Route::post('/support/conversations', [SupportMessageController::class, 'create']);
         Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'tenantShow']);
+        Route::post('/support/conversations/{conversationId}/read', [SupportMessageController::class, 'tenantMarkRead'])
+            ->middleware('throttle:60,1');
         Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'tenantReply']);
         Route::post('/support/conversations/{conversationId}/typing', [SupportMessageController::class, 'tenantTyping'])
             ->middleware('throttle:60,1');
         Route::get('/member-conversations', [SupportMessageController::class, 'memberAdminIndex']);
         Route::get('/member-conversations/{conversationId}', [SupportMessageController::class, 'memberAdminShow']);
+        Route::post('/member-conversations/{conversationId}/read', [SupportMessageController::class, 'memberAdminMarkRead'])
+            ->middleware('throttle:60,1');
         Route::post('/member-conversations/{conversationId}/messages', [SupportMessageController::class, 'memberAdminReply'])
             ->middleware('throttle:30,1');
         Route::post('/member-conversations/{conversationId}/typing', [SupportMessageController::class, 'memberAdminTyping'])

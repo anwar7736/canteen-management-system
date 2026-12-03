@@ -328,7 +328,7 @@ CREATE TABLE `order_meals` (
   `delivery_charge` decimal(12,2) NOT NULL,
   `total_amount` int(11) NOT NULL,
   `is_parcel` varchar(255) NOT NULL DEFAULT 'No',
-  `status` varchar(255) NOT NULL DEFAULT 'Processing',
+  `status` varchar(255) NOT NULL DEFAULT 'Pending',
   `notes` varchar(1000) DEFAULT NULL,
   `meal_given_date` date NOT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,

@@ -1,7 +1,7 @@
 import React, {Component, useEffect} from 'react';
 import Axios from 'axios';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
-import {faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus} from '@fortawesome/free-solid-svg-icons';
+import {faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane, faPlus} from '@fortawesome/free-solid-svg-icons';
 import SideBar from '../components/SideBar';
 import API from '../api/api';
 import {getFormError} from '../../utils/formValidation';
@@ -32,12 +32,14 @@ class SupportMessages extends Component {
         typingByConversation: {},
         realtimeStatus: 'disabled',
         search: '',
+        showScrollToBottom: false,
     };
     typingTimers = new Map();
     typingIdleTimer = null;
     lastTypingSentAt = 0;
     typingConversationId = null;
-    messagesEndRef = React.createRef();
+    threadRef = React.createRef();
+    isAtBottom = true;
 
     componentDidMount() {
         this.loadConversations();
@@ -50,22 +52,33 @@ class SupportMessages extends Component {
     }
 
     componentDidUpdate(previousProps, previousState) {
-        if (
-            previousState.activeConversation?.id !== this.state.activeConversation?.id
-            || previousState.activeConversation?.messages?.length !== this.state.activeConversation?.messages?.length
-        ) {
-            this.messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
+        const conversationChanged = previousState.activeConversation?.id !== this.state.activeConversation?.id;
+        const messagesChanged = previousState.activeConversation?.messages?.length !== this.state.activeConversation?.messages?.length;
+        if (conversationChanged) {
+            this.isAtBottom = true;
+            this.scrollToBottom('auto');
+        } else if (messagesChanged && this.isAtBottom) {
+            this.scrollToBottom();
+        } else if (messagesChanged && !this.state.showScrollToBottom) {
+            this.setState({showScrollToBottom: true});
         }
     }
 
     handleRealtimeMessage = (event) => {
-        this.loadConversations();
         if (event.conversation_id === this.state.selectedId) {
             Axios.get(`${API.SupportConversations}/${event.conversation_id}`)
-                .then(({data}) => this.setState({activeConversation: data}))
+                .then(({data}) => this.setState({activeConversation: data}, () => {
+                    this.markConversationRead(event.conversation_id)
+                        .then(this.loadConversations)
+                        .catch((error) => this.setState({
+                            error: getFormError(error, 'Unable to mark this conversation as read.'),
+                        }));
+                }))
                 .catch((error) => this.setState({
                     error: getFormError(error, 'Unable to refresh this conversation.'),
                 }));
+        } else {
+            this.loadConversations();
         }
     };
 
@@ -145,16 +158,52 @@ class SupportMessages extends Component {
             }));
     };
 
+    markConversationRead = (id) => Axios.post(`${API.SupportConversations}/${id}/read`)
+        .then(({data}) => {
+            if (!data || !Number.isInteger(data.unread_count)) {
+                throw new Error('The conversation read status response was invalid.');
+            }
+            this.setState((state) => ({
+                conversations: state.conversations.map((conversation) => conversation.id === id
+                    ? {...conversation, unread_count: data.unread_count}
+                    : conversation),
+            }));
+        });
+
     openConversation = (id) => {
         this.stopTyping();
+        this.isAtBottom = true;
+        this.setState({showScrollToBottom: false});
         this.setState({selectedId: id, composing: false, loadingConversation: true, error: '', fieldErrors: {}});
         Axios.get(`${API.SupportConversations}/${id}`)
-            .then(({data}) => this.setState({activeConversation: data, loadingConversation: false}))
+            .then(({data}) => this.setState({activeConversation: data, loadingConversation: false}, () => {
+                this.markConversationRead(id).catch((error) => this.setState({
+                    error: getFormError(error, 'Unable to mark this conversation as read.'),
+                }));
+            }))
             .catch((error) => this.setState({
                 activeConversation: null,
                 loadingConversation: false,
                 error: getFormError(error, 'Unable to load this conversation.'),
             }));
+    };
+
+    scrollToBottom = (behavior = 'smooth') => {
+        const thread = this.threadRef.current;
+        if (!thread) return;
+        thread.scrollTo({top: thread.scrollHeight, behavior});
+        this.isAtBottom = true;
+        if (this.state.showScrollToBottom) this.setState({showScrollToBottom: false});
+    };
+
+    handleThreadScroll = () => {
+        const thread = this.threadRef.current;
+        if (!thread) return;
+        const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 80;
+        this.isAtBottom = atBottom;
+        if (this.state.showScrollToBottom !== !atBottom) {
+            this.setState({showScrollToBottom: !atBottom});
+        }
     };
 
     startConversation = () => {
@@ -223,7 +272,7 @@ class SupportMessages extends Component {
         const {
             conversations, activeConversation, selectedId, subject, firstMessage, reply,
             loadingList, loadingConversation, saving, composing, error, fieldErrors,
-            typingByConversation, realtimeStatus, search,
+            typingByConversation, realtimeStatus, search, showScrollToBottom,
         } = this.state;
         const conversationIds = new Set(conversations.map((conversation) => conversation.id));
         if (selectedId !== null) conversationIds.add(selectedId);
@@ -310,40 +359,48 @@ class SupportMessages extends Component {
                                 {loadingList ? (
                                     <p className="support-messenger-list-empty">Loading conversations…</p>
                                 ) : filteredConversations.length > 0 ? (
-                                    filteredConversations.map((conversation) => (
-                                        <button
-                                            type="button"
-                                            key={conversation.id}
-                                            onClick={() => this.openConversation(conversation.id)}
-                                            className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''}`}
-                                        >
-                                            <span className="support-messenger-avatar is-platform">
-                                                {getChatInitials('Platform support')}
-                                            </span>
-                                            <span className="support-messenger-item-copy">
-                                                <span className="support-messenger-item-top">
-                                                    <span className="support-messenger-item-title">{conversation.subject}</span>
-                                                    <time className="support-messenger-item-time">
-                                                        {formatChatTime(conversation.latest_message?.created_at)}
-                                                    </time>
+                                    filteredConversations.map((conversation) => {
+                                        const unreadCount = conversation.unread_count || 0;
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={conversation.id}
+                                                onClick={() => this.openConversation(conversation.id)}
+                                                className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''} ${unreadCount > 0 ? 'is-unread' : ''}`}
+                                            >
+                                                <span className="support-messenger-avatar is-platform">
+                                                    {getChatInitials('Platform support')}
                                                 </span>
-                                                <span className="support-messenger-item-preview">
-                                                    {getChatPreview(conversation.latest_message, 'admin')}
+                                                <span className="support-messenger-item-copy">
+                                                    <span className="support-messenger-item-top">
+                                                        <span className="support-messenger-item-title">{conversation.subject}</span>
+                                                        <time className="support-messenger-item-time">
+                                                            {formatChatTime(conversation.latest_message?.created_at)}
+                                                        </time>
+                                                    </span>
+                                                    <span className="support-messenger-item-preview">
+                                                        {getChatPreview(conversation.latest_message, 'admin')}
+                                                    </span>
+                                                    <span className="support-messenger-item-meta">
+                                                        Platform support
+                                                        <span aria-hidden="true">·</span>
+                                                        {conversation.messages_count || 0} messages
+                                                        {unreadCount > 0 && (
+                                                            <span className="support-messenger-unread-badge" aria-label={`${unreadCount} unread messages`}>
+                                                                {unreadCount > 99 ? '99+' : unreadCount}
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                    {typingByConversation[conversation.id] && (
+                                                        <TypingIndicator
+                                                            label="Platform support is typing"
+                                                            className="mt-1 text-xs text-success"
+                                                        />
+                                                    )}
                                                 </span>
-                                                <span className="support-messenger-item-meta">
-                                                    Platform support
-                                                    <span aria-hidden="true">·</span>
-                                                    {conversation.messages_count || 0} messages
-                                                </span>
-                                                {typingByConversation[conversation.id] && (
-                                                    <TypingIndicator
-                                                        label="Platform support is typing"
-                                                        className="mt-1 text-xs text-success"
-                                                    />
-                                                )}
-                                            </span>
-                                        </button>
-                                    ))
+                                            </button>
+                                        );
+                                    })
                                 ) : (
                                     <div className="support-messenger-list-empty">
                                         {query ? 'No conversations match your search.' : 'No support conversations yet.'}
@@ -451,7 +508,7 @@ class SupportMessages extends Component {
                                             {activeConversation.status}
                                         </span>
                                     </header>
-                                    <div className="support-messenger-thread">
+                                    <div ref={this.threadRef} onScroll={this.handleThreadScroll} className="support-messenger-thread">
                                         {messages.length === 0 ? (
                                             <div className="support-messenger-empty">
                                                 <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
@@ -478,7 +535,18 @@ class SupportMessages extends Component {
                                                 </React.Fragment>
                                             );
                                         })}
-                                        <div ref={this.messagesEndRef} />
+                                        {showScrollToBottom && (
+                                            <button
+                                                type="button"
+                                                className="support-messenger-scroll-bottom"
+                                                onClick={() => this.scrollToBottom()}
+                                                aria-label="Scroll to latest messages"
+                                                title="Scroll to latest messages"
+                                            >
+                                                <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
+                                                Latest messages
+                                            </button>
+                                        )}
                                     </div>
                                     {typingByConversation[activeConversation.id] && (
                                         <div className="support-chat-typing">Platform support is typing…</div>

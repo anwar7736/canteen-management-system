@@ -238,6 +238,106 @@ class SupportChatTest extends TestCase
         });
     }
 
+    public function test_conversation_unread_counts_are_per_user_and_opening_a_ticket_marks_it_read(): void
+    {
+        Event::fake([SupportMessageSent::class]);
+        app(PusherConfiguration::class)->save('123456', 'test-key', 'test-secret', 'mt1', false, false);
+
+        $member = $this->createUser('user', 'unread-member');
+        $admin = $this->createUser('admin', 'unread-admin');
+        $secondAdmin = $this->createUser('admin', 'unread-second-admin');
+        $headers = ['X-Tenant-Slug' => $this->tenant->slug];
+        Sanctum::actingAs($member, ['user']);
+
+        $memberConversationId = $this->withHeaders($headers)
+            ->postJson('/api/user/support/conversations', [
+                'subject' => 'Unread member test',
+                'body' => 'First member message.',
+            ])
+            ->assertCreated()
+            ->json('id');
+        $this->withHeaders($headers)
+            ->getJson('/api/user/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 0);
+
+        Sanctum::actingAs($admin, ['admin']);
+        $this->withHeaders($headers)
+            ->getJson('/api/tenant/member-conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 1);
+        $this->withHeaders($headers)
+            ->postJson("/api/tenant/member-conversations/{$memberConversationId}/read")
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+        $this->withHeaders($headers)
+            ->getJson('/api/tenant/member-conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 0);
+        $this->withHeaders($headers)
+            ->postJson("/api/tenant/member-conversations/{$memberConversationId}/messages", [
+                'body' => 'Admin response.',
+            ])
+            ->assertOk();
+
+        Sanctum::actingAs($member, ['user']);
+        $this->withHeaders($headers)
+            ->getJson('/api/user/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 1);
+        $this->withHeaders($headers)
+            ->postJson("/api/user/support/conversations/{$memberConversationId}/read")
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+
+        Sanctum::actingAs($secondAdmin, ['admin']);
+        $this->withHeaders($headers)
+            ->getJson('/api/tenant/member-conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 2);
+
+        $platformAdmin = User::withoutGlobalScopes()->forceCreate([
+            'tenant_id' => null,
+            'name' => 'Unread Platform Admin',
+            'username' => 'unread-platform-admin',
+            'email' => 'unread-platform-admin@example.test',
+            'phone' => '01700000098',
+            'token_no' => 999002,
+            'role' => 'platform_admin',
+            'status' => 'active',
+            'password' => 'correct-password',
+        ]);
+        Sanctum::actingAs($admin, ['admin']);
+        $platformConversationId = $this->withHeaders($headers)
+            ->postJson('/api/tenant/support/conversations', [
+                'subject' => 'Unread platform test',
+                'body' => 'Tenant admin message.',
+            ])
+            ->assertCreated()
+            ->json('id');
+
+        Sanctum::actingAs($platformAdmin, ['platform_admin']);
+        $this->getJson('/api/platform/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 1);
+        $this->postJson("/api/platform/support/conversations/{$platformConversationId}/read")
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+        $this->postJson("/api/platform/support/conversations/{$platformConversationId}/messages", [
+            'body' => 'Platform response.',
+        ])->assertOk();
+
+        Sanctum::actingAs($admin, ['admin']);
+        $this->withHeaders($headers)
+            ->getJson('/api/tenant/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.unread_count', 1);
+        $this->withHeaders($headers)
+            ->postJson("/api/tenant/support/conversations/{$platformConversationId}/read")
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+    }
+
     // real bearer tokens on purpose: Sanctum::actingAs() signs a user in even on a route that has lost its auth middleware
     public function test_member_support_routes_require_a_signed_in_member(): void
     {

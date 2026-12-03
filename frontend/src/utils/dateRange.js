@@ -13,10 +13,11 @@ function getDhakaDateParts() {
 }
 
 export function getCurrentMonthDateRange() {
-    const {year, month, day} = getDhakaDateParts();
+    const {year, month} = getDhakaDateParts();
+    const lastDay = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
     return {
         from_date: `${year}-${month}-01`,
-        to_date: `${year}-${month}-${day}`,
+        to_date: `${year}-${month}-${String(lastDay).padStart(2, '0')}`,
     };
 }
 

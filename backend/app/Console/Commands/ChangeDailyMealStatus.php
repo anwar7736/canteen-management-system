@@ -3,9 +3,6 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use App\Models\OrderMeal;
-use App\Models\Tenant;
-use App\Tenancy\TenantContext;
 
 class ChangeDailyMealStatus extends Command
 {
@@ -17,7 +14,7 @@ class ChangeDailyMealStatus extends Command
     protected $signature = 'status:pending';
 
 
-    protected $description = 'Change Daily Meal Status';
+    protected $description = 'Deprecated: meal order statuses are no longer reset automatically';
 
   
     public function __construct()
@@ -26,13 +23,10 @@ class ChangeDailyMealStatus extends Command
     }
 
     
-    public function handle()
+    public function handle(): int
     {
-       $given_date = date('Y-m-d', strtotime("-1 day"));
-       $tenantContext = app(TenantContext::class);
-       Tenant::query()->where('status', 'active')->eachById(function (Tenant $tenant) use ($tenantContext, $given_date) {
-           $tenantContext->set($tenant);
-           OrderMeal::where(['meal_given_date'=>$given_date, 'status'=>'Processing'])->update(['status'=>'Pending']);
-       });
+       $this->warn('Meal order statuses now progress from Pending to Processing to Completed and are not reset.');
+
+       return self::SUCCESS;
     }
 }

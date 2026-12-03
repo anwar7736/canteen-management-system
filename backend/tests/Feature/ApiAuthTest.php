@@ -147,6 +147,12 @@ class ApiAuthTest extends TestCase
         $this->withHeader('X-Tenant-Slug', $tenant->slug)
             ->getJson('/api/GetNotificationDetail/'.$notificationId)
             ->assertForbidden();
+
+        Sanctum::actingAs($author, ['admin']);
+        $this->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->getJson('/api/GetSelfCreatedNotification/'.$author->id)
+            ->assertOk()
+            ->assertJsonPath('0.notification_id', $notificationId);
     }
 
     public function test_admin_notification_history_filters_by_date_range(): void
@@ -937,9 +943,14 @@ class ApiAuthTest extends TestCase
             'id' => $orderId,
             'delivery_charge' => 25,
             'total_amount' => 125,
+            'status' => 'Pending',
         ]);
 
         Sanctum::actingAs($admin, ['admin']);
+        $this->postJson('/api/ChangeMealStatus', [
+            'order_id' => $orderId,
+            'meal_status' => 'Processing',
+        ])->assertOk();
         $this->postJson('/api/ChangeMealStatus', [
             'order_id' => $orderId,
             'meal_status' => 'Completed',
@@ -1042,16 +1053,16 @@ class ApiAuthTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/ChangeMealStatus', [
                 'order_id' => $orderId,
-                'meal_status' => 'Completed',
+                'meal_status' => 'Processing',
             ])
             ->assertOk();
 
-        $this->assertDatabaseHas('monthly_statements', [
-            'tenant_id' => $tenant->id,
-            'token_no' => $member->token_no,
-            'total_delivery_charge' => 30,
-            'total_cost' => 130,
-        ]);
+        $this->withToken($token)
+            ->postJson('/api/ChangeMealStatus', [
+                'order_id' => $orderId,
+                'meal_status' => 'Completed',
+            ])
+            ->assertOk();
 
         $this->withToken($token)
             ->postJson('/api/AdminChangeOrderedMeal', [
@@ -1064,19 +1075,26 @@ class ApiAuthTest extends TestCase
                 'delivery_charge' => 35,
                 'meal_given_date' => $date,
             ])
-            ->assertOk();
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order_id');
 
         $this->assertDatabaseHas('order_meals', [
             'id' => $orderId,
             'delivery_partner_id' => $partner->id,
-            'delivery_charge' => 35,
-            'total_amount' => 135,
+            'delivery_charge' => 30,
+            'total_amount' => 130,
         ]);
+
+        $this->withToken($token)
+            ->getJson('/api/DeleteTodayOrderedMeal/'.$orderId)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order_id');
+
         $this->assertDatabaseHas('monthly_statements', [
             'tenant_id' => $tenant->id,
             'token_no' => $member->token_no,
-            'total_delivery_charge' => 35,
-            'total_cost' => 135,
+            'total_delivery_charge' => 30,
+            'total_cost' => 130,
         ]);
     }
 
@@ -1866,6 +1884,25 @@ class ApiAuthTest extends TestCase
         ]);
         $token = $admin->createToken('order-status-test', ['admin'])->plainTextToken;
 
+        $this->withToken($token)->postJson('/api/ChangeMealStatus', [
+            'order_id' => $orderId,
+            'meal_status' => 'Completed',
+        ])->assertUnprocessable()->assertJsonValidationErrors('meal_status');
+
+        $processingResponse = $this->withToken($token)->postJson('/api/ChangeMealStatus', [
+            'order_id' => $orderId,
+            'meal_status' => 'Processing',
+        ])->assertOk();
+        $this->assertSame(1, $processingResponse->json());
+        $this->assertDatabaseHas('monthly_statements', [
+            'tenant_id' => $member->tenant_id,
+            'token_no' => $member->token_no,
+            'year' => $year,
+            'month' => $month,
+            'total_lunch' => 0,
+            'total_cost' => 0,
+        ]);
+
         $completedResponse = $this->withToken($token)->postJson('/api/ChangeMealStatus', [
             'order_id' => $orderId,
             'meal_status' => 'Completed',
@@ -1884,16 +1921,16 @@ class ApiAuthTest extends TestCase
         $pendingResponse = $this->withToken($token)->postJson('/api/ChangeMealStatus', [
             'order_id' => $orderId,
             'meal_status' => 'Pending',
-        ])->assertOk();
-        $this->assertSame(1, $pendingResponse->json());
+        ])->assertUnprocessable()->assertJsonValidationErrors('meal_status');
 
+        $this->assertDatabaseHas('order_meals', ['id' => $orderId, 'status' => 'Completed']);
         $this->assertDatabaseHas('monthly_statements', [
             'tenant_id' => $member->tenant_id,
             'token_no' => $member->token_no,
             'year' => $year,
             'month' => $month,
-            'total_lunch' => 0,
-            'total_cost' => 0,
+            'total_lunch' => 1,
+            'total_cost' => 100,
         ]);
     }
 

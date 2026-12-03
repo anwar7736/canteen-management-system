@@ -213,7 +213,7 @@ class NotificationController extends Controller
                 ->where('notifications.author_id', $user_id)
                 ->where('notifications.tenant_id', $tenantId)
                 ->where('notification_details.tenant_id', $tenantId)
-                ->select('notifications.*', 'notification_details.status')
+                ->select('notifications.*', 'notifications.id as notification_id', 'notification_details.status')
                 ->orderBy('notifications.id', 'desc')
                 ->get();
         return $data;

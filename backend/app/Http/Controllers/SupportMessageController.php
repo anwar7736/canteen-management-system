@@ -10,18 +10,19 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
 use App\Services\BrowserPushNotificationService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SupportMessageController extends Controller
 {
-    public function tenantIndex()
+    public function tenantIndex(Request $request)
     {
         $tenantId = app(TenantContext::class)->id();
 
-        return SupportConversation::query()
+        return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', $tenantId)
-            ->where('conversation_type', 'platform')
+            ->where('conversation_type', 'platform'), $request->user())
             ->with([
                 'creator:id,name,username',
                 'latestMessage',
@@ -72,6 +73,16 @@ class SupportMessageController extends Controller
         return $this->loadConversation($conversation, false);
     }
 
+    public function tenantMarkRead(Request $request, int $conversationId)
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'platform')
+            ->findOrFail($conversationId);
+
+        return $this->recordConversationRead($conversation, $request->user());
+    }
+
     public function tenantReply(Request $request, int $conversationId)
     {
         $validated = $request->validate([
@@ -85,10 +96,10 @@ class SupportMessageController extends Controller
         return $this->addReply($conversation, $request->user(), $validated['body']);
     }
 
-    public function platformIndex()
+    public function platformIndex(Request $request)
     {
-        return SupportConversation::query()
-            ->where('conversation_type', 'platform')
+        return $this->withUnreadCount(SupportConversation::query()
+            ->where('conversation_type', 'platform'), $request->user())
             ->with([
                 'tenant:id,name,slug',
                 'creator' => fn ($query) => $query
@@ -110,6 +121,15 @@ class SupportMessageController extends Controller
         return $this->loadConversation($conversation, true);
     }
 
+    public function platformMarkRead(Request $request, int $conversationId)
+    {
+        $conversation = SupportConversation::query()
+            ->where('conversation_type', 'platform')
+            ->findOrFail($conversationId);
+
+        return $this->recordConversationRead($conversation, $request->user());
+    }
+
     public function platformReply(Request $request, int $conversationId)
     {
         $validated = $request->validate([
@@ -124,10 +144,10 @@ class SupportMessageController extends Controller
 
     public function memberIndex(Request $request)
     {
-        return SupportConversation::query()
+        return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'member')
-            ->where('created_by_id', $request->user()->getKey())
+            ->where('created_by_id', $request->user()->getKey()), $request->user())
             ->with('latestMessage')
             ->withCount('messages')
             ->orderByDesc('updated_at')
@@ -177,6 +197,17 @@ class SupportMessageController extends Controller
         return $this->loadConversation($conversation, false);
     }
 
+    public function memberMarkRead(Request $request, int $conversationId)
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'member')
+            ->where('created_by_id', $request->user()->getKey())
+            ->findOrFail($conversationId);
+
+        return $this->recordConversationRead($conversation, $request->user());
+    }
+
     public function memberReply(Request $request, int $conversationId)
     {
         $validated = $request->validate([
@@ -191,11 +222,11 @@ class SupportMessageController extends Controller
         return $this->addReply($conversation, $request->user(), $validated['body']);
     }
 
-    public function memberAdminIndex()
+    public function memberAdminIndex(Request $request)
     {
-        return SupportConversation::query()
+        return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
-            ->where('conversation_type', 'member')
+            ->where('conversation_type', 'member'), $request->user())
             ->with(['creator:id,name,username'])
             ->with('latestMessage')
             ->withCount('messages')
@@ -211,6 +242,16 @@ class SupportMessageController extends Controller
             ->findOrFail($conversationId);
 
         return $this->loadConversation($conversation, false);
+    }
+
+    public function memberAdminMarkRead(Request $request, int $conversationId)
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'member')
+            ->findOrFail($conversationId);
+
+        return $this->recordConversationRead($conversation, $request->user());
     }
 
     public function memberAdminReply(Request $request, int $conversationId)
@@ -373,5 +414,51 @@ class SupportMessageController extends Controller
         }
 
         return $conversation->toArray();
+    }
+
+    private function withUnreadCount(Builder $query, User $reader): Builder
+    {
+        return $query->withCount([
+            'messages as unread_count' => function (Builder $messages) use ($reader) {
+                $messages
+                    ->where(function (Builder $query) use ($reader) {
+                        $query->where('support_messages.author_id', '<>', $reader->getKey())
+                            ->orWhereNull('support_messages.author_id');
+                    })
+                    ->whereRaw(
+                        'support_messages.id > COALESCE((
+                            SELECT support_conversation_reads.last_read_message_id
+                            FROM support_conversation_reads
+                            WHERE support_conversation_reads.conversation_id = support_messages.conversation_id
+                            AND support_conversation_reads.user_id = ?
+                        ), 0)',
+                        [$reader->getKey()]
+                    );
+            },
+        ]);
+    }
+
+    private function recordConversationRead(SupportConversation $conversation, User $reader)
+    {
+        $now = now();
+        $lastReadMessageId = $conversation->messages()->max('id') ?? 0;
+
+        DB::table('support_conversation_reads')->upsert([[
+            'conversation_id' => $conversation->getKey(),
+            'user_id' => $reader->getKey(),
+            'last_read_message_id' => $lastReadMessageId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]], ['conversation_id', 'user_id'], ['last_read_message_id', 'updated_at']);
+
+        return response()->json([
+            'unread_count' => $conversation->messages()
+                ->where(function (Builder $query) use ($reader) {
+                    $query->where('author_id', '<>', $reader->getKey())
+                        ->orWhereNull('author_id');
+                })
+                ->where('id', '>', $lastReadMessageId)
+                ->count(),
+        ]);
     }
 }

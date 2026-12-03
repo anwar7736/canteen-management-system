@@ -3134,6 +3134,60 @@ body {
   font-weight: 600;
 }
 
+.notification-table-wrap {
+  width: min(100% - 32px, 1100px);
+  margin: 0 auto 40px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.notification-table {
+  min-width: 680px;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.notification-table th,
+.notification-table td {
+  padding: 14px 16px;
+  border-color: var(--border);
+  vertical-align: middle;
+}
+
+.notification-table th {
+  color: var(--text-secondary);
+  font-size: 12px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.notification-status-badge {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.notification-status-badge.is-unread {
+  background: rgb(16 185 129 / 14%);
+  color: var(--accent-strong);
+}
+
+.notification-mobile-list {
+  display: none;
+}
+
+.notification-empty {
+  margin: 24px auto;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
 .notification-detail-shell {
   width: min(100% - 24px, 900px);
   margin: 24px auto 48px;
@@ -3212,6 +3266,40 @@ body {
   border-radius: 12px;
   background: #fefce8;
   color: #854d0e;
+}
+
+@media (max-width: 767px) {
+  .notification-table-wrap {
+    display: none;
+  }
+
+  .notification-mobile-list {
+    display: block;
+    width: min(100% - 24px, 520px);
+    margin: 0 auto 32px;
+  }
+
+  .notification-mobile-item {
+    margin: 12px 0;
+  }
+
+  .notification-mobile-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text-primary);
+  }
+
+  .notification-mobile-card .card-body p {
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .notification-mobile-card .card-body p:last-child {
+    margin-bottom: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 1000px) {
@@ -3716,8 +3804,8 @@ body {
 .support-messenger {
   display: grid;
   width: 100%;
-  height: min(74vh, 790px);
-  min-height: 570px;
+  height: min(70dvh, 790px);
+  min-height: min(420px, calc(100dvh - 160px));
   grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -3848,6 +3936,12 @@ body {
   background: #eaf8f2;
 }
 
+.support-messenger-item.is-unread .support-messenger-item-title,
+.support-messenger-item.is-unread .support-messenger-item-preview {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
 .dark .support-messenger-item.is-active {
   background: #15362f;
 }
@@ -3935,6 +4029,27 @@ body {
   font-weight: 800;
 }
 
+.support-messenger-unread-badge {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-items: center;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #0b9468;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.dark .support-messenger-unread-badge {
+  background: #16a879;
+  color: #06251b;
+}
+
 .support-messenger-pagination {
   display: flex;
   align-items: center;
@@ -3964,6 +4079,7 @@ body {
 }
 
 .support-messenger-main {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -4043,6 +4159,7 @@ body {
 }
 
 .support-messenger-thread {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -4055,6 +4172,30 @@ body {
   background-position: 0 0;
   background-size: 18px 18px;
   overscroll-behavior: contain;
+}
+
+.support-messenger-scroll-bottom {
+  position: absolute;
+  z-index: 1;
+  right: 20px;
+  bottom: 18px;
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 5px 16px rgb(15 23 42 / 16%);
+}
+
+.support-messenger-scroll-bottom:hover {
+  background: var(--surface-muted);
 }
 
 .support-messenger-day {
@@ -4137,6 +4278,40 @@ body {
   padding: 12px 16px;
   border-top: 1px solid var(--border);
   background: var(--surface);
+}
+
+.user-page-main form.support-messenger-composer,
+.admin-app-main form.support-messenger-composer {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.user-page-main form.support-messenger-composer .support-messenger-input-wrap,
+.admin-app-main form.support-messenger-composer .support-messenger-input-wrap {
+  margin-bottom: 0;
+}
+
+.user-page-main form.support-messenger-composer textarea.support-messenger-input,
+.admin-app-main form.support-messenger-composer textarea.support-messenger-input {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.user-page-main form.support-messenger-composer button[type="submit"],
+.admin-app-main form.support-messenger-composer button[type="submit"] {
+  width: 44px;
+  margin-top: 0;
 }
 
 .support-messenger-input-wrap {
@@ -4379,8 +4554,8 @@ body {
 
   .support-messenger {
     display: flex;
-    height: min(70dvh, 720px);
-    min-height: 500px;
+    height: min(70dvh, calc(100dvh - 340px), 720px);
+    min-height: min(320px, calc(100dvh - 180px));
     border-radius: 18px;
   }
 

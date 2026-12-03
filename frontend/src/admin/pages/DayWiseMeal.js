@@ -30,6 +30,7 @@ class DayWiseMeal extends React.Component{
             show      : false,
             is_parcel : '',
             meal_status : '',
+            currentMealStatus : '',
             mainDiv   : '',
             print_view : 'd-none',
             errors : {},
@@ -74,7 +75,7 @@ class DayWiseMeal extends React.Component{
     }
 
     handleClose=()=>{
-        this.setState({show:false, order_id : '', notes : '', lunch:'', dinner:'', token_no:'', errors:{}, formError:''});
+        this.setState({show:false, order_id : '', notes : '', lunch:'', dinner:'', token_no:'', meal_status:'', currentMealStatus:'', errors:{}, formError:''});
      }
 
     handleOpen=()=>{
@@ -160,7 +161,8 @@ class DayWiseMeal extends React.Component{
                                 lunch: response.data[0].lunch,
                                 dinner: response.data[0].dinner,
                                 notes : response.data[0].notes,
-                                meal_status : response.data[0].status,
+                                currentMealStatus : response.data[0].status,
+                                meal_status : '',
                             })
                      })
                      .catch(error=>{
@@ -169,7 +171,7 @@ class DayWiseMeal extends React.Component{
         }
 
  render(){
-    const {from_date, to_date, show, is_parcel, phone, total_lunch, total_dinner, address, total_meal, total_amount, mainDiv, print_view, lunch, meal_status, dinner, notes, token_no, name} = this.state;
+    const {from_date, to_date, show, is_parcel, phone, total_lunch, total_dinner, address, total_meal, total_amount, mainDiv, print_view, lunch, meal_status, currentMealStatus, dinner, notes, token_no, name} = this.state;
     const date = new Date();
     const order_date = date.getDate() + "-" + date.getMonth() + "-" + date.getFullYear();
     const columns = [
@@ -289,19 +291,29 @@ class DayWiseMeal extends React.Component{
                         <h5 className="text-danger">{is_parcel}</h5>
                         <label className="form-label"><b>Notes</b></label><br/>
                         <textarea value={notes} disabled className="form-control form-control-sm" placeholder="No notes are available..."/>
-                        <label className="form-label"><b>Meal Status</b></label> 
-                        <Select2Field value={meal_status} onChange={(value)=>this.setState({meal_status:value, errors:{}, formError:''})} ariaLabel="Meal status">
-                            <option value="Completed">Completed</option>
-                            <option value="Processing">Processing</option>
-                            <option value="Pending">Pending</option>
-                        </Select2Field><br/>
+                        <label className="form-label"><b>Current Meal Status</b></label>
+                        <div className="form-control form-control-sm mb-2">{currentMealStatus || 'Loading...'}</div>
+                        {currentMealStatus === 'Completed' ? (
+                            <p className="text-muted">Completed orders are locked and cannot be changed.</p>
+                        ) : (
+                            <>
+                                <label className="form-label"><b>Next Status</b></label>
+                                <Select2Field value={meal_status} onChange={(value)=>this.setState({meal_status:value, errors:{}, formError:''})} ariaLabel="Next meal status">
+                                    <option value="">Select next status</option>
+                                    {currentMealStatus === 'Pending' && <option value="Processing">Processing</option>}
+                                    {currentMealStatus === 'Processing' && <option value="Completed">Completed</option>}
+                                </Select2Field><br/>
+                            </>
+                        )}
                         {this.state.errors.meal_status && <p className="field-error" role="alert">{this.state.errors.meal_status}</p>}
                         {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
                     </Modal.Body>
                     <Modal.Footer>
-                        <Button className="btn-sm btn-success" onClick={this.changeStatus}>
-                            Update
-                        </Button>
+                        {currentMealStatus !== 'Completed' && (
+                            <Button className="btn-sm btn-success" onClick={this.changeStatus} disabled={!meal_status}>
+                                Update
+                            </Button>
+                        )}
                         <Button className="btn-sm btn-danger" onClick={this.handleClose}>
                             Close
                         </Button>

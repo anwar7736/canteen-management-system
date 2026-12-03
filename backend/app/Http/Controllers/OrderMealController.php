@@ -218,6 +218,7 @@ class OrderMealController extends Controller
             $order->total_amount = $total_amount + $deliveryCharge;
             $order->notes = $notes;
             $order->meal_given_date = $meal_given_date;
+            $order->status = 'Pending';
             $result = $order->save();
 
             if($result)
@@ -343,6 +344,11 @@ class OrderMealController extends Controller
                 ->where('user_id', $actor->getKey());
         }
         $ordered_meal = $orderQuery->firstOrFail();
+        if ($ordered_meal->status === 'Completed') {
+            throw ValidationException::withMessages([
+                'order_id' => 'Completed meal orders cannot be edited.',
+            ]);
+        }
         if ($actor->role === 'user' && $ordered_meal->status !== 'Pending') {
             throw ValidationException::withMessages([
                 'order_id' => 'Only pending meal orders can be edited.',
@@ -425,6 +431,21 @@ class OrderMealController extends Controller
         return DB::transaction(function () use ($validated, $actor) {
             $order = OrderMeal::whereKey($validated['order_id'])->lockForUpdate()->firstOrFail();
             $previousStatus = $order->status;
+            $nextStatus = match ($previousStatus) {
+                'Pending' => 'Processing',
+                'Processing' => 'Completed',
+                default => null,
+            };
+            if ($validated['meal_status'] !== $nextStatus) {
+                throw ValidationException::withMessages([
+                    'meal_status' => match ($previousStatus) {
+                        'Completed' => 'Completed meal orders cannot be changed.',
+                        'Pending' => 'Meal status can only move from Pending to Processing.',
+                        'Processing' => 'Meal status can only move from Processing to Completed.',
+                        default => 'This meal order status cannot be changed.',
+                    },
+                ]);
+            }
             $order->status = $validated['meal_status'];
             $order->save();
             $this->refreshMonthlyStatement((string) $order->token_no, $order->meal_given_date);
@@ -451,6 +472,11 @@ class OrderMealController extends Controller
             $orderQuery->where('user_id', $actor->getKey());
         }
         $order = $orderQuery->firstOrFail();
+        if ($order->status === 'Completed') {
+            throw ValidationException::withMessages([
+                'order_id' => 'Completed meal orders cannot be deleted.',
+            ]);
+        }
         if ($actor->role === 'user' && $order->status !== 'Pending') {
             throw ValidationException::withMessages([
                 'order_id' => 'Only pending meal orders can be deleted.',
@@ -479,9 +505,14 @@ class OrderMealController extends Controller
     {
         $actor = $req->user();
         $order_id = $req->order_id;
-        $order = OrderMeal::where('id', $order_id)->withTrashed()->first();
+        $order = OrderMeal::withTrashed()->whereKey($order_id)->firstOrFail();
+        if ($order->status === 'Completed') {
+            throw ValidationException::withMessages([
+                'order_id' => 'Completed meal orders cannot be restored.',
+            ]);
+        }
         $token_no =  $order->token_no;
-        $result   = OrderMeal::withTrashed()->find($order_id)->restore();
+        $result   = $order->restore();
         if($result)
         {
             $this->refreshMonthlyStatement((string) $token_no, $order->meal_given_date);

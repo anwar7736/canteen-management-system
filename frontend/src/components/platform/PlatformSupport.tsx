@@ -2,7 +2,7 @@
 
 import { Fragment, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import TypingIndicator from '../TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../../lib/support-realtime';
 import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../../lib/support-chat-ui';
@@ -20,6 +20,7 @@ type SupportConversation = {
   subject: string;
   status: string;
   messages_count?: number;
+  unread_count?: number;
   messages?: SupportMessage[];
   tenant?: { name: string; slug: string } | null;
   creator?: { name: string; username: string } | null;
@@ -75,8 +76,10 @@ export default function PlatformSupport() {
   const [error, setError] = useState('');
   const [replyError, setReplyError] = useState('');
   const [search, setSearch] = useState('');
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const {typingByConversation, handleTyping} = useSupportTypingIndicators('platform_admin');
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const isAtBottomRef = useRef(true);
 
   const loadConversation = useCallback(async (conversationId: number) => {
     const result = await readJson(await fetch(
@@ -87,6 +90,32 @@ export default function PlatformSupport() {
       throw new Error('The support conversation response was invalid.');
     }
     setActiveConversation(result as SupportConversation);
+  }, []);
+
+  const markConversationRead = useCallback(async (conversationId: number) => {
+    const result = await readJson(await fetch(
+      `/api/backend/platform/support/conversations/${conversationId}/read`,
+      {
+        method: 'POST',
+        headers: {Accept: 'application/json'},
+      }
+    ));
+    if (
+      !result
+      || typeof result !== 'object'
+      || !('unread_count' in result)
+      || typeof result.unread_count !== 'number'
+      || !Number.isInteger(result.unread_count)
+    ) {
+      throw new Error('The conversation read status response was invalid.');
+    }
+    const unreadCount = result.unread_count;
+    setConversations((current) => ({
+      ...current,
+      data: current.data.map((conversation) => conversation.id === conversationId
+        ? {...conversation, unread_count: unreadCount}
+        : conversation),
+    }));
   }, []);
 
   useEffect(() => {
@@ -111,6 +140,9 @@ export default function PlatformSupport() {
   }, [page, refreshKey]);
 
   useEffect(() => {
+    isAtBottomRef.current = true;
+    setShowScrollToBottom(false);
+
     if (selectedId === null) {
       setActiveConversation(null);
       return;
@@ -120,11 +152,14 @@ export default function PlatformSupport() {
     setLoadingConversation(true);
     fetch(`/api/backend/platform/support/conversations/${selectedId}`, { cache: 'no-store' })
       .then(readJson)
-      .then((result) => {
+      .then(async (result) => {
         if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)) {
           throw new Error('The support conversation response was invalid.');
         }
-        if (active) setActiveConversation(result as SupportConversation);
+        if (active) {
+          setActiveConversation(result as SupportConversation);
+          await markConversationRead(selectedId);
+        }
       })
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load this conversation.');
@@ -135,20 +170,24 @@ export default function PlatformSupport() {
     return () => {
       active = false;
     };
-  }, [selectedId]);
+  }, [markConversationRead, selectedId]);
 
   const realtimeChannels = useMemo(() => [
     'platform-support',
     ...(selectedId === null ? [] : [`support-conversations.${selectedId}`]),
   ], [selectedId]);
   const handleRealtimeMessage = useCallback((event: {conversation_id: number}) => {
-    setRefreshKey((current) => current + 1);
     if (event.conversation_id === selectedId) {
-      void loadConversation(selectedId).catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : 'Unable to refresh this conversation.');
-      });
+      void loadConversation(selectedId)
+        .then(() => markConversationRead(selectedId))
+        .then(() => setRefreshKey((current) => current + 1))
+        .catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : 'Unable to refresh this conversation.');
+        });
+    } else {
+      setRefreshKey((current) => current + 1);
     }
-  }, [loadConversation, selectedId]);
+  }, [loadConversation, markConversationRead, selectedId]);
   const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping);
   const typingEndpoint = selectedId === null
     ? null
@@ -164,9 +203,31 @@ export default function PlatformSupport() {
     ));
   }, [conversations.data, search]);
 
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    thread.scrollTo({top: thread.scrollHeight, behavior});
+    isAtBottomRef.current = true;
+    setShowScrollToBottom(false);
+  }, []);
+
+  const handleThreadScroll = () => {
+    const thread = threadRef.current;
+    if (!thread) return;
+    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight <= 80;
+    isAtBottomRef.current = atBottom;
+    setShowScrollToBottom(!atBottom);
+  };
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
-  }, [activeConversation?.id, activeConversation?.messages?.length]);
+    isAtBottomRef.current = true;
+    setShowScrollToBottom(false);
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (isAtBottomRef.current) scrollToBottom('smooth');
+    else setShowScrollToBottom(true);
+  }, [activeConversation?.id, activeConversation?.messages?.length, scrollToBottom]);
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -269,6 +330,7 @@ export default function PlatformSupport() {
                 ) : filteredConversations.length > 0 ? (
                   filteredConversations.map((conversation) => {
                     const tenantName = conversation.tenant?.name || 'Unknown canteen';
+                    const unreadCount = conversation.unread_count || 0;
                     return (
                       <button
                         type="button"
@@ -278,7 +340,7 @@ export default function PlatformSupport() {
                           setReplyError('');
                           setReply('');
                         }}
-                        className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''}`}
+                        className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''} ${unreadCount > 0 ? 'is-unread' : ''}`}
                       >
                         <span className="support-messenger-avatar is-member">{getChatInitials(tenantName)}</span>
                         <span className="support-messenger-item-copy">
@@ -294,6 +356,11 @@ export default function PlatformSupport() {
                           </span>
                           <span className="support-messenger-item-meta">
                             {conversation.messages_count || 0} messages
+                            {unreadCount > 0 && (
+                              <span className="support-messenger-unread-badge" aria-label={`${unreadCount} unread messages`}>
+                                {unreadCount > 99 ? '99+' : unreadCount}
+                              </span>
+                            )}
                           </span>
                           {typingByConversation[conversation.id] && (
                             <TypingIndicator
@@ -367,7 +434,7 @@ export default function PlatformSupport() {
                       {activeConversation.status}
                     </span>
                   </header>
-                  <div className="support-messenger-thread">
+                  <div ref={threadRef} onScroll={handleThreadScroll} className="support-messenger-thread">
                     {messages.length === 0 ? (
                       <div className="support-messenger-empty">
                         <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
@@ -394,7 +461,18 @@ export default function PlatformSupport() {
                         </Fragment>
                       );
                     })}
-                    <div ref={messagesEndRef} />
+                    {showScrollToBottom && (
+                      <button
+                        type="button"
+                        className="support-messenger-scroll-bottom"
+                        onClick={() => scrollToBottom()}
+                        aria-label="Scroll to latest messages"
+                        title="Scroll to latest messages"
+                      >
+                        <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
+                        Latest messages
+                      </button>
+                    )}
                   </div>
                   {typingByConversation[activeConversation.id] && (
                     <div className="support-chat-typing">Canteen admin is typing…</div>

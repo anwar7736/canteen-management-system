@@ -17,7 +17,16 @@ export default function NotificationDetailView({backTo}) {
 
     useEffect(() => {
         let active = true;
+        if (!/^[1-9]\d*$/.test(String(notificationId || ''))) {
+            setNotification(null);
+            setError('Notification not found.');
+            setLoading(false);
+            return () => {
+                active = false;
+            };
+        }
         setLoading(true);
+        setNotification(null);
         setError('');
 
         Axios.get(`${API.GetNotificationDetail}${notificationId}`)

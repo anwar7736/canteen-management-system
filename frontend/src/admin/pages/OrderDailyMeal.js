@@ -436,19 +436,21 @@ class OrderDailyMeal extends React.Component{
                 sortable: false,
                 width: '104px',
                 minWidth: '104px',
-                cell: row => (
-                   <div className="table-action-group">
-                       <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
-                           <i className="fa fa-edit"/>
-                       </button>
-                       <button type="button" onClick={async()=>{
-                           if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
-                               this.deleteIconOnClick(row.id);
-                           }
-                       }} className="table-action-button table-action-danger" title="Delete meal order" aria-label="Delete meal order">
-                           <i className="fa fa-trash-alt"/>
-                       </button>
-                   </div>
+                cell: row => row.status === 'Completed' ? (
+                    <span className="text-muted">Locked</span>
+                ) : (
+                    <div className="table-action-group">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
+                            <i className="fa fa-edit"/>
+                        </button>
+                        <button type="button" onClick={async()=>{
+                            if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
+                                this.deleteIconOnClick(row.id);
+                            }
+                        }} className="table-action-button table-action-danger" title="Delete meal order" aria-label="Delete meal order">
+                            <i className="fa fa-trash-alt"/>
+                        </button>
+                    </div>
                 )
             },
         ];
