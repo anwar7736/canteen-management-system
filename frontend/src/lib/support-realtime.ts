@@ -16,6 +16,12 @@ export type SupportTypingEvent = {
   is_typing: boolean;
 };
 
+export type SupportConversationReadEvent = {
+  conversation_id: number;
+  reader_id: number;
+  last_read_message_id: number;
+};
+
 type SupportRole = SupportTypingEvent['author_role'];
 
 type RealtimeStatus = 'disabled' | 'connecting' | 'connected' | 'disconnected' | 'error';
@@ -38,12 +44,14 @@ function isPusherClientConfiguration(value: unknown): value is PusherClientConfi
 export function useSupportRealtime(
   channels: string[],
   onMessage: (event: SupportRealtimeEvent) => void,
-  onTyping?: (event: SupportTypingEvent) => void
+  onTyping?: (event: SupportTypingEvent) => void,
+  onRead?: (event: SupportConversationReadEvent) => void
 ): RealtimeStatus {
   const [status, setStatus] = useState<RealtimeStatus>('disabled');
   const [configuration, setConfiguration] = useState<PusherClientConfiguration | null>(null);
   const onMessageRef = useRef(onMessage);
   const onTypingRef = useRef(onTyping);
+  const onReadRef = useRef(onRead);
   const channelKey = channels.join('|');
 
   useEffect(() => {
@@ -53,6 +61,10 @@ export function useSupportRealtime(
   useEffect(() => {
     onTypingRef.current = onTyping;
   }, [onTyping]);
+
+  useEffect(() => {
+    onReadRef.current = onRead;
+  }, [onRead]);
 
   useEffect(() => {
     let active = true;
@@ -102,6 +114,7 @@ export function useSupportRealtime(
     const channelNames = channelKey.split('|');
     const eventHandler = (event: SupportRealtimeEvent) => onMessageRef.current(event);
     const typingHandler = (event: SupportTypingEvent) => onTypingRef.current?.(event);
+    const readHandler = (event: SupportConversationReadEvent) => onReadRef.current?.(event);
 
     setStatus('connecting');
     pusher.connection.bind('state_change', ({current}: {current: string}) => {
@@ -112,6 +125,7 @@ export function useSupportRealtime(
       const channel = pusher.subscribe(`private-${name}`);
       channel.bind('SupportMessageSent', eventHandler);
       channel.bind('SupportTypingStatus', typingHandler);
+      channel.bind('SupportConversationRead', readHandler);
       channel.bind('pusher:subscription_error', () => setStatus('error'));
     });
 
@@ -120,6 +134,7 @@ export function useSupportRealtime(
         const channel = pusher.channel(`private-${name}`);
         channel?.unbind('SupportMessageSent', eventHandler);
         channel?.unbind('SupportTypingStatus', typingHandler);
+        channel?.unbind('SupportConversationRead', readHandler);
         pusher.unsubscribe(`private-${name}`);
       });
       pusher.disconnect();

@@ -4385,6 +4385,7 @@ body {
   background-position: 0 0;
   background-size: 18px 18px;
   overscroll-behavior: contain;
+  scroll-behavior: smooth;
 }
 
 .support-messenger-scroll-bottom {
@@ -4471,9 +4472,17 @@ body {
   line-height: 1.5;
 }
 
+.support-messenger-bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 4px;
+}
+
 .support-messenger-bubble-time {
   display: block;
-  margin-top: 4px;
+  margin-top: 0;
   color: var(--text-secondary);
   font-size: 9px;
   text-align: right;
@@ -4481,6 +4490,17 @@ body {
 
 .support-messenger-bubble.is-mine .support-messenger-bubble-time {
   color: rgb(231 255 245 / 78%);
+}
+
+.support-messenger-receipt {
+  color: rgb(231 255 245 / 78%);
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.support-messenger-receipt.is-read {
+  color: #5cc7f5;
 }
 
 .support-messenger-composer {
@@ -4811,6 +4831,58 @@ body {
   padding: 0 18px 7px;
   color: var(--accent-strong);
   font-size: 11px;
+}
+
+.support-typing-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.support-typing-indicator__bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: currentColor;
+}
+
+.support-typing-indicator__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+  animation: support-typing-dot 1.2s ease-in-out infinite;
+}
+
+.support-typing-indicator__dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.support-typing-indicator__dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes support-typing-dot {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-typing-indicator__dot {
+    animation: none;
+    opacity: 0.75;
+  }
 }
 
 @media (max-width: 760px) {

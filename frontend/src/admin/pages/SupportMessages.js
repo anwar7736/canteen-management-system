@@ -7,10 +7,11 @@ import API from '../api/api';
 import {getFormError} from '../../utils/formValidation';
 import {useSupportRealtime} from '../../lib/support-realtime';
 import TypingIndicator from '../../components/TypingIndicator';
+import SupportMessageReceipt from '../../components/SupportMessageReceipt';
 import {formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview} from '../../lib/support-chat-ui';
 
-function SupportRealtimeListener({channels, onMessage, onTyping, onStatus}) {
-    const status = useSupportRealtime(channels, onMessage, onTyping);
+function SupportRealtimeListener({channels, onMessage, onTyping, onRead, onStatus}) {
+    const status = useSupportRealtime(channels, onMessage, onTyping, onRead);
     useEffect(() => onStatus(status), [onStatus, status]);
     return null;
 }
@@ -58,7 +59,7 @@ class SupportMessages extends Component {
         const messagesChanged = previousState.activeConversation?.messages?.length !== this.state.activeConversation?.messages?.length;
         if (conversationChanged) {
             this.isAtBottom = true;
-            this.scrollToBottom('auto');
+            this.scrollToBottom();
         } else if (messagesChanged && this.isAtBottom) {
             this.scrollToBottom();
         } else if (messagesChanged && !this.state.showScrollToBottom) {
@@ -88,6 +89,23 @@ class SupportMessages extends Component {
         } else {
             this.loadConversations();
         }
+    };
+
+    handleRealtimeRead = (event) => {
+        const {selectedId} = this.state;
+        if (event.conversation_id !== selectedId || selectedId === null) return;
+
+        const requestId = ++this.conversationLoadRequestId;
+        Axios.get(`${API.SupportConversations}/${selectedId}`)
+            .then(({data}) => {
+                if (requestId !== this.conversationLoadRequestId || this.state.selectedId !== selectedId) return;
+                this.setState({activeConversation: data});
+            })
+            .catch((error) => {
+                if (requestId === this.conversationLoadRequestId) {
+                    this.setState({error: getFormError(error, 'Unable to refresh message receipts.')});
+                }
+            });
     };
 
     handleRealtimeTyping = (event) => {
@@ -330,6 +348,7 @@ class SupportMessages extends Component {
                     channels={realtimeChannels}
                     onMessage={this.handleRealtimeMessage}
                     onTyping={this.handleRealtimeTyping}
+                    onRead={this.handleRealtimeRead}
                     onStatus={this.setRealtimeStatus}
                 />
                 <section className="support-chat-page">
@@ -531,7 +550,6 @@ class SupportMessages extends Component {
                                             <h2 className="support-messenger-main-title">{activeConversation.subject}</h2>
                                             <p className="support-messenger-main-subtitle">
                                                 Platform support
-                                                {typingByConversation[activeConversation.id] && ' · typing…'}
                                             </p>
                                         </div>
                                         <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
@@ -559,7 +577,10 @@ class SupportMessages extends Component {
                                                         <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
                                                             <span className="support-messenger-bubble-author">{author}</span>
                                                             <p className="support-messenger-bubble-text">{message.body}</p>
-                                                            <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                                                            <span className="support-messenger-bubble-meta">
+                                                                <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                                                                {mine && <SupportMessageReceipt isRead={Boolean(message.is_read)} />}
+                                                            </span>
                                                         </article>
                                                     </div>
                                                 </React.Fragment>
@@ -579,7 +600,9 @@ class SupportMessages extends Component {
                                         )}
                                     </div>
                                     {typingByConversation[activeConversation.id] && (
-                                        <div className="support-chat-typing">Platform support is typing…</div>
+                                        <div className="support-chat-typing">
+                                            <TypingIndicator label="Platform support is typing" />
+                                        </div>
                                     )}
                                     {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}
                                     <form noValidate onSubmit={this.sendReply} className="support-messenger-composer">

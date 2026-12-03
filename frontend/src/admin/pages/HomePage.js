@@ -79,21 +79,21 @@ class HomePage extends Component {
                         "October", "November", "December"];
     	const {total_customer, total_meal, total_cancel_meal, total_bazar_cost, total_earnings, total_user_due, today_lunch_order, today_dinner_order} = this.state;
         const metrics = [
-            {label: 'Total customers', value: total_customer, icon: faPeopleGroup},
-            {label: 'Meals served', value: total_meal, icon: faUtensils},
-            {label: 'Cancelled meals', value: total_cancel_meal, icon: faBowlFood},
-            {label: 'Market costs', value: `${total_bazar_cost} TK`, icon: faCoins},
-            {label: 'Payments received', value: `${total_earnings} TK`, icon: faMoneyBillWave},
-            {label: 'Outstanding balance', value: `${total_user_due} TK`, icon: faReceipt},
-            {label: 'Lunch orders today', value: today_lunch_order, icon: faCalendarCheck},
-            {label: 'Dinner orders today', value: today_dinner_order, icon: faCartShopping},
+            {label: 'Total Customers', value: total_customer, icon: faPeopleGroup},
+            {label: 'Meals Served', value: total_meal, icon: faUtensils},
+            {label: 'Cancelled Meals', value: total_cancel_meal, icon: faBowlFood},
+            {label: 'Market Costs', value: `${total_bazar_cost} TK`, icon: faCoins},
+            {label: 'Payments Received', value: `${total_earnings} TK`, icon: faMoneyBillWave},
+            {label: 'Outstanding Balance', value: `${total_user_due} TK`, icon: faReceipt},
+            {label: 'Lunch Orders Today', value: today_lunch_order, icon: faCalendarCheck},
+            {label: 'Dinner Orders Today', value: today_dinner_order, icon: faCartShopping},
         ];
         return (
             <Fragment>
             	<SideBar title="Home">
                     <div className="container-fluid animated zoomIn">
-                        <h4>Dashboard overview</h4>
-                        <h3><span>{months[new Date().getMonth()]}</span> <span>{new Date().getFullYear()}</span> performance</h3>
+                        <h4>Dashboard Overview</h4>
+                        <h3><span>{months[new Date().getMonth()]}</span> <span>{new Date().getFullYear()}</span> Performance</h3>
                         <div className="admin-dashboard-grid">
                             {metrics.map((metric) => (
                                 <div className="col-md-3" key={metric.label}>

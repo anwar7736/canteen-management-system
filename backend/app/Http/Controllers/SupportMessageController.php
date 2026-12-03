@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\SupportMessageSent;
+use App\Events\SupportConversationRead;
 use App\Events\SupportTypingStatus;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
@@ -458,6 +459,24 @@ class SupportMessageController extends Controller
                 ->select('id', 'name', 'username', 'role', 'photo'),
         ]);
 
+        $recipientRoleByAuthorRole = $conversation->conversation_type === 'member'
+            ? ['user' => 'admin', 'admin' => 'user']
+            : ['admin' => 'platform_admin', 'platform_admin' => 'admin'];
+        $readPositions = DB::table('support_conversation_reads')
+            ->join('users', 'users.id', '=', 'support_conversation_reads.user_id')
+            ->where('support_conversation_reads.conversation_id', $conversation->getKey())
+            ->select('users.role')
+            ->selectRaw('MAX(support_conversation_reads.last_read_message_id) as last_read_message_id')
+            ->groupBy('users.role')
+            ->get()
+            ->pluck('last_read_message_id', 'role');
+
+        $conversation->messages->each(function (SupportMessage $message) use ($recipientRoleByAuthorRole, $readPositions) {
+            $recipientRole = $recipientRoleByAuthorRole[$message->author_role] ?? null;
+            $lastReadMessageId = $recipientRole === null ? 0 : (int) ($readPositions[$recipientRole] ?? 0);
+            $message->setAttribute('is_read', $lastReadMessageId >= $message->getKey());
+        });
+
         if ($includeTenant) {
             $conversation->load([
                 'tenant:id,name,slug',
@@ -506,6 +525,10 @@ class SupportMessageController extends Controller
     {
         $now = now();
         $lastReadMessageId = $conversation->messages()->max('id') ?? 0;
+        $previousReadMessageId = (int) (DB::table('support_conversation_reads')
+            ->where('conversation_id', $conversation->getKey())
+            ->where('user_id', $reader->getKey())
+            ->value('last_read_message_id') ?? 0);
 
         DB::table('support_conversation_reads')->upsert([[
             'conversation_id' => $conversation->getKey(),
@@ -514,6 +537,14 @@ class SupportMessageController extends Controller
             'created_at' => $now,
             'updated_at' => $now,
         ]], ['conversation_id', 'user_id'], ['last_read_message_id', 'updated_at']);
+
+        if ($lastReadMessageId > $previousReadMessageId) {
+            event(new SupportConversationRead(
+                (int) $conversation->getKey(),
+                (int) $reader->getKey(),
+                (int) $lastReadMessageId
+            ));
+        }
 
         return response()->json([
             'unread_count' => $conversation->messages()

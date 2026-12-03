@@ -4,16 +4,18 @@ import { Fragment, FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faChevronDown, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faStop } from '@fortawesome/free-solid-svg-icons';
 import TypingIndicator from '../TypingIndicator';
-import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../../lib/support-realtime';
+import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators, type SupportConversationReadEvent } from '../../lib/support-realtime';
 import { formatChatTime, formatMessageDay, formatMessageTime, getChatPreview } from '../../lib/support-chat-ui';
 import { useVoiceToText } from '../../lib/use-voice-to-text';
 import SupportAvatar from '../SupportAvatar';
+import SupportMessageReceipt from '../SupportMessageReceipt';
 
 type SupportMessage = {
   id: number;
   author_role: string;
   body: string;
   created_at: string;
+  is_read?: boolean;
   author: { name: string; username: string; photo?: string | null } | null;
 };
 
@@ -195,7 +197,13 @@ export default function PlatformSupport() {
       setRefreshKey((current) => current + 1);
     }
   }, [loadConversation, markConversationRead, selectedId]);
-  const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping);
+  const handleRealtimeRead = useCallback((event: SupportConversationReadEvent) => {
+    if (event.conversation_id !== selectedId || selectedId === null) return;
+    void loadConversation(selectedId).catch((reason: unknown) => {
+      setError(reason instanceof Error ? reason.message : 'Unable to refresh message receipts.');
+    });
+  }, [loadConversation, selectedId]);
+  const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping, handleRealtimeRead);
   const typingEndpoint = selectedId === null
     ? null
     : `/api/backend/platform/support/conversations/${selectedId}/typing`;
@@ -256,12 +264,12 @@ export default function PlatformSupport() {
       return;
     }
 
-    thread.scrollTop = thread.scrollHeight;
+    thread.scrollTo({top: thread.scrollHeight, behavior: 'smooth'});
     isAtBottomRef.current = true;
     setShowScrollToBottom(false);
 
     const frame = window.requestAnimationFrame(() => {
-      thread.scrollTop = thread.scrollHeight;
+      thread.scrollTo({top: thread.scrollHeight, behavior: 'smooth'});
     });
     return () => window.cancelAnimationFrame(frame);
   }, [activeConversation?.id, activeConversation?.messages?.length, loadingConversation]);
@@ -477,7 +485,6 @@ export default function PlatformSupport() {
                       </h2>
                       <p className="support-messenger-main-subtitle">
                         {activeConversation.subject} · {activeConversation.creator?.name || 'Deleted account'}
-                        {typingByConversation[activeConversation.id] && ' · typing…'}
                       </p>
                     </div>
                     <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
@@ -505,7 +512,10 @@ export default function PlatformSupport() {
                             <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
                               <span className="support-messenger-bubble-author">{author}</span>
                               <p className="support-messenger-bubble-text">{message.body}</p>
-                              <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                              <span className="support-messenger-bubble-meta">
+                                <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                                {mine && <SupportMessageReceipt isRead={Boolean(message.is_read)} />}
+                              </span>
                             </article>
                           </div>
                         </Fragment>
@@ -524,7 +534,9 @@ export default function PlatformSupport() {
                     </button>
                   )}
                   {typingByConversation[activeConversation.id] && (
-                    <div className="support-chat-typing">Canteen admin is typing…</div>
+                    <div className="support-chat-typing">
+                      <TypingIndicator label="Canteen admin is typing" />
+                    </div>
                   )}
                   {replyError && <p id="platform-support-reply-error" className="field-error mx-3 mb-1" role="alert">{replyError}</p>}
                   <form noValidate onSubmit={sendReply} className="support-messenger-composer">

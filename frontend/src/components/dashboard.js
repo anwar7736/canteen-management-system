@@ -258,19 +258,19 @@ class Dashboard extends React.Component{
         const metrics = [
             {label: 'Lunches', value: this.state.total_lunch, icon: faBowlFood},
             {label: 'Dinners', value: this.state.total_dinner, icon: faMoon},
-            {label: 'Meals this month', value: this.state.total_meal, icon: faUtensils},
-            {label: 'Meal cost', value: `${Number(this.state.total_cost || 0) - Number(this.state.total_delivery_charge || 0)} TK`, icon: faCoins},
-            {label: 'Delivery charges', value: `${this.state.total_delivery_charge} TK`, icon: faTruck},
-            {label: 'Payments made', value: `${this.state.total_payment} TK`, icon: faMoneyBillWave},
-            {label: 'Balance due', value: `${this.state.total_due} TK`, icon: faWallet},
-            {label: 'Unread messages', value: this.state.unread_notification, icon: faEnvelope},
-            {label: 'Messages sent', value: this.state.total_sending_message, icon: faCalendarDays},
+            {label: 'Meals This Month', value: this.state.total_meal, icon: faUtensils},
+            {label: 'Meal Cost', value: `${Number(this.state.total_cost || 0) - Number(this.state.total_delivery_charge || 0)} TK`, icon: faCoins},
+            {label: 'Delivery Charges', value: `${this.state.total_delivery_charge} TK`, icon: faTruck},
+            {label: 'Payments Made', value: `${this.state.total_payment} TK`, icon: faMoneyBillWave},
+            {label: 'Balance Due', value: `${this.state.total_due} TK`, icon: faWallet},
+            {label: 'Unread Messages', value: this.state.unread_notification, icon: faEnvelope},
+            {label: 'Messages Sent', value: this.state.total_sending_message, icon: faCalendarDays},
         ];
  	return(
  		<Fragment>
         <div className="container animated zoomIn" style={{marginBottom : '100px'}}>   
-            <h4>My canteen overview</h4>
-             <h3>{months[Number(currentMonth) - 1]} {currentYear} summary</h3>
+            <h4>My Canteen Overview</h4>
+             <h3>{months[Number(currentMonth) - 1]} {currentYear} Summary</h3>
             <div className="row m-3">
                 {metrics.map((metric) => (
                     <div className="col-md-3 mb-3" key={metric.label}>
@@ -287,7 +287,7 @@ class Dashboard extends React.Component{
                 ))}
             </div>
             <section className="dashboard-table-section">
-                <h5>This month · recent meal orders</h5>
+                <h5>This Month · Recent Meal Orders</h5>
                     <ResponsiveDataTable
                         noHeader={true}
                         paginationPerPage={5}
@@ -297,7 +297,7 @@ class Dashboard extends React.Component{
                     />
             </section>
             <section className="dashboard-table-section">
-                    <h6>This month · recent payments</h6>
+                    <h6>This Month · Recent Payments</h6>
                     <ResponsiveDataTable
                         noHeader={true}
                         paginationPerPage={5}
@@ -307,7 +307,7 @@ class Dashboard extends React.Component{
                     />
             </section>
             <section className="dashboard-table-section">
-                <h6>This month · statement</h6>
+                <h6>This Month · Statement</h6>
                     <ResponsiveDataTable
                         noHeader={true}
                         paginationPerPage={5}

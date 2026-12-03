@@ -9,7 +9,8 @@ import { formatChatTime, formatMessageDay, formatMessageTime, getChatPreview } f
 import { useVoiceToText } from '../lib/use-voice-to-text';
 import SupportAvatar from './SupportAvatar';
 import TypingIndicator from './TypingIndicator';
-import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../lib/support-realtime';
+import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators, type SupportConversationReadEvent } from '../lib/support-realtime';
+import SupportMessageReceipt from './SupportMessageReceipt';
 
 type ChatPanel = 'member' | 'tenant-admin';
 
@@ -18,6 +19,7 @@ type SupportMessage = {
   author_role: string;
   body: string;
   created_at: string;
+  is_read?: boolean;
   author: {name: string; username: string; photo?: string | null} | null;
 };
 
@@ -217,7 +219,14 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
     }
   }, [loadConversation, loadConversations, markConversationRead, selectedId]);
 
-  const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping);
+  const handleRealtimeRead = useCallback((event: SupportConversationReadEvent) => {
+    if (event.conversation_id !== selectedId || selectedId === null) return;
+    void loadConversation(selectedId).catch((reason: unknown) => {
+      setError(reason instanceof Error ? reason.message : 'Unable to refresh message receipts.');
+    });
+  }, [loadConversation, selectedId]);
+
+  const realtimeStatus = useSupportRealtime(realtimeChannels, handleRealtimeMessage, handleTyping, handleRealtimeRead);
   const typingEndpoint = selectedId === null
     ? null
     : `${isMember ? API.MemberSupportConversations : API.TenantMemberConversations}/${selectedId}/typing`;
@@ -282,12 +291,12 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
       return;
     }
 
-    thread.scrollTop = thread.scrollHeight;
+    thread.scrollTo({top: thread.scrollHeight, behavior: 'smooth'});
     isAtBottomRef.current = true;
     setShowScrollToBottom(false);
 
     const frame = window.requestAnimationFrame(() => {
-      thread.scrollTop = thread.scrollHeight;
+      thread.scrollTo({top: thread.scrollHeight, behavior: 'smooth'});
     });
     return () => window.cancelAnimationFrame(frame);
   }, [activeConversation?.id, activeConversation?.messages?.length, loadingConversation]);
@@ -471,6 +480,12 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                           </span>
                         )}
                       </span>
+                      {typingByConversation[conversation.id] && (
+                        <TypingIndicator
+                          label={isMember ? 'Canteen admin is typing' : 'Member is typing'}
+                          className="mt-1 text-xs"
+                        />
+                      )}
                     </span>
                   </button>
                 );
@@ -594,7 +609,6 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                   <h2 className="support-messenger-main-title">{activeConversation.subject}</h2>
                   <p className="support-messenger-main-subtitle">
                     {isMember ? 'Canteen admin' : activeConversation.creator?.name || 'Member'}
-                    {typingByConversation[activeConversation.id] && ' · typing…'}
                   </p>
                 </div>
                 <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
@@ -622,7 +636,10 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                         <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
                           <span className="support-messenger-bubble-author">{author}</span>
                           <p className="support-messenger-bubble-text">{message.body}</p>
-                          <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                          <span className="support-messenger-bubble-meta">
+                            <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
+                            {mine && <SupportMessageReceipt isRead={Boolean(message.is_read)} />}
+                          </span>
                         </article>
                       </div>
                     </Fragment>
@@ -642,7 +659,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
               )}
               {typingByConversation[activeConversation.id] && (
                 <div className="support-chat-typing">
-                  {isMember ? 'Canteen admin is typing…' : 'Member is typing…'}
+                  <TypingIndicator label={isMember ? 'Canteen admin is typing' : 'Member is typing'} />
                 </div>
               )}
               {fieldErrors.reply && <p id="support-reply-error" className="field-error mx-3 mb-1" role="alert">{fieldErrors.reply}</p>}

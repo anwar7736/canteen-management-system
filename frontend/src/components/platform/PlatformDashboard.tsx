@@ -15,13 +15,13 @@ import {
 const destinations = [
   {
     href: '/platform/tenants',
-    title: 'Tenant workspaces',
+    title: 'Tenant Workspaces',
     description: 'Browse tenants, manage their accounts, and update workspace status.',
     icon: faBuilding,
   },
   {
     href: '/platform/plans',
-    title: 'Subscription plans',
+    title: 'Subscription Plans',
     description: 'Review available plans and their billing settings.',
     icon: faLayerGroup,
   },
@@ -39,13 +39,13 @@ const destinations = [
   },
   {
     href: '/platform/support',
-    title: 'Support inbox',
+    title: 'Support Inbox',
     description: 'Respond to tenant support conversations.',
     icon: faLifeRing,
   },
   {
     href: '/platform/settings',
-    title: 'Platform settings',
+    title: 'Platform Settings',
     description: 'Configure the assistant n8n webhook connection.',
     icon: faSliders,
   },
@@ -58,9 +58,9 @@ export default function PlatformDashboard() {
         <div className="platform-hero mb-6 flex flex-wrap items-center justify-between gap-5">
           <div>
             <p className="mb-2 text-sm font-bold uppercase tracking-[.15em] text-emerald-100">
-              CanteenOS control plane
+              CanteenOS Control Plane
             </p>
-            <h1 className="m-0 text-3xl font-extrabold">Platform overview</h1>
+            <h1 className="m-0 text-3xl font-extrabold">Platform Overview</h1>
             <p className="mb-0 mt-2 max-w-2xl text-sm text-emerald-50/85">
               Manage tenant workspaces, subscriptions, support, and platform integrations.
             </p>
@@ -70,7 +70,7 @@ export default function PlatformDashboard() {
             href="/platform/tenants/new"
           >
             <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
-            Create canteen
+            Create Canteen
           </Link>
         </div>
 
