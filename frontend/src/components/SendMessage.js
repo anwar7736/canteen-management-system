@@ -91,10 +91,10 @@ SendMessage=(e)=>{
 						    <Form.Control value={this.state.msg_title} isInvalid={Boolean(this.state.errors.msg_title)} aria-invalid={Boolean(this.state.errors.msg_title)} onChange={(e)=>{this.setState({msg_title:e.target.value, errors: {...this.state.errors, msg_title: ''}, formError: ''})}} type="text" placeholder="Enter message title..." />
 							{this.state.errors.msg_title && <Form.Control.Feedback type="invalid">{this.state.errors.msg_title}</Form.Control.Feedback>}
 						  </Form.Group>
-						  <Form.Group controlId="formPassword">
+						  <Form.Group controlId="messageBody">
 						  <Form.Label>Enter Message Body</Form.Label>
-						   <textarea className={`col-md-12 ${this.state.errors.msg_body ? 'is-invalid' : ''}`} rows="6" value={this.state.msg_body} aria-invalid={Boolean(this.state.errors.msg_body)} placeholder="Enter message description..." onChange={(e)=> {this.setState({msg_body:e.target.value, errors: {...this.state.errors, msg_body: ''}, formError: ''})}}></textarea>
-						   {this.state.errors.msg_body && <p className="field-error" role="alert">{this.state.errors.msg_body}</p>}
+						   <Form.Control as="textarea" rows={6} value={this.state.msg_body} isInvalid={Boolean(this.state.errors.msg_body)} aria-invalid={Boolean(this.state.errors.msg_body)} placeholder="Enter message description..." onChange={(e)=> {this.setState({msg_body:e.target.value, errors: {...this.state.errors, msg_body: ''}, formError: ''})}} />
+						   {this.state.errors.msg_body && <Form.Control.Feedback type="invalid">{this.state.errors.msg_body}</Form.Control.Feedback>}
 						  </Form.Group>
 						  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
 						  <Button disabled={this.state.isDisabled} variant="success" className="btn-block" type="submit">

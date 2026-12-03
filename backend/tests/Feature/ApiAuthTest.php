@@ -763,6 +763,24 @@ class ApiAuthTest extends TestCase
         ]);
 
         $orderId = DB::table('order_meals')->where('user_id', $user->id)->value('id');
+        DB::table('order_meals')->where('id', $orderId)->update(['status' => 'Processing']);
+        $this->withToken($token)
+            ->postJson('/api/ChangeOrderedMeal', [
+                'order_id' => $orderId,
+                'token_no' => (string) $user->token_no,
+                'lunch' => 0,
+                'dinner' => 1,
+                'parcel' => 0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order_id');
+        $this->withToken($token)
+            ->getJson('/api/DeleteTodayOrderedMeal/'.$orderId)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order_id');
+        $this->assertDatabaseHas('order_meals', ['id' => $orderId, 'status' => 'Processing']);
+
+        DB::table('order_meals')->where('id', $orderId)->update(['status' => 'Pending']);
         $this->withToken($token)
             ->postJson('/api/ChangeOrderedMeal', [
                 'order_id' => $orderId,
@@ -786,6 +804,11 @@ class ApiAuthTest extends TestCase
             ->getJson('/api/GetTodayOrderInfo/'.$user->id.'/'.$user->token_no.'?from_date='.$futureDate.'&to_date='.$futureDate)
             ->assertOk()
             ->assertJsonPath('0.meal_given_date', $futureDate);
+
+        $this->withToken($token)
+            ->getJson('/api/DeleteTodayOrderedMeal/'.$orderId)
+            ->assertOk();
+        $this->assertSoftDeleted('order_meals', ['id' => $orderId]);
 
         $this->withToken($token)
             ->postJson('/api/OrderDailyMeal', array_merge($order, ['meal_given_date' => $today]))

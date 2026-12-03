@@ -343,6 +343,11 @@ class OrderMealController extends Controller
                 ->where('user_id', $actor->getKey());
         }
         $ordered_meal = $orderQuery->firstOrFail();
+        if ($actor->role === 'user' && $ordered_meal->status !== 'Pending') {
+            throw ValidationException::withMessages([
+                'order_id' => 'Only pending meal orders can be edited.',
+            ]);
+        }
         $token_no = (string) $ordered_meal->token_no;
         $previousMealDate = $ordered_meal->meal_given_date;
         if ($actor->role === 'admin' && $parcel) {
@@ -441,10 +446,18 @@ class OrderMealController extends Controller
     public function DeleteTodayOrderedMeal(Request $req)
     {
         $actor = $req->user();
-        $order_id = $req->order_id;
-        $order = OrderMeal::where('id', $order_id)->first();
-        $token_no =  $order->token_no;
-        $result   = OrderMeal::find($order_id)->delete();
+        $orderQuery = OrderMeal::whereKey($req->order_id);
+        if ($actor->role === 'user') {
+            $orderQuery->where('user_id', $actor->getKey());
+        }
+        $order = $orderQuery->firstOrFail();
+        if ($actor->role === 'user' && $order->status !== 'Pending') {
+            throw ValidationException::withMessages([
+                'order_id' => 'Only pending meal orders can be deleted.',
+            ]);
+        }
+        $token_no = (string) $order->token_no;
+        $result = $order->delete();
         if($result)
         {
             $this->refreshMonthlyStatement((string) $token_no, $order->meal_given_date);

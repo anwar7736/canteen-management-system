@@ -292,11 +292,11 @@ class UserList extends React.Component{
         }
     }
 
-    editIconOnClick=(id)=>{
+    editIconOnClick=(order)=>{
        this.handleOpen();
-       this.setState({editID:id, modalTitle : 'Update Meal Order', btnText : 'Update Order'})
+       this.setState({editID:order.id, meal_given_date: order.meal_given_date, modalTitle : 'Update Meal Order', btnText : 'Update Order'})
        const{user_id, token_no} = this.state;
-       Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date: this.state.meal_given_date}})
+       Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date: order.meal_given_date}})
                  .then(response=>{
                          const order = response.data[0];
                          if (!order) {
@@ -321,7 +321,8 @@ class UserList extends React.Component{
                         })
                  })
                  .catch(error=>{
-                    cogoToast.error('Something went wrong!');
+                    this.handleClose();
+                    cogoToast.error(getFormError(error, 'The selected meal order could not be loaded.'));
                  })
 
     }
@@ -387,9 +388,9 @@ class UserList extends React.Component{
                 sortable: false,
                 width: '104px',
                 minWidth: '104px',
-                cell: row => (
+                cell: row => row.status === 'Pending' && row.meal_given_date >= getNextMealDate() ? (
                     <div className="table-action-group">
-                        <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
+                        <button type="button" onClick={this.editIconOnClick.bind(this,row)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
                             <i className="fa fa-edit"/>
                         </button>
                         <button type="button" onClick={async()=>{
@@ -400,7 +401,7 @@ class UserList extends React.Component{
                             <i className="fa fa-trash-alt"/>
                         </button>
                     </div>
-                )
+                ) : <span className="text-muted">—</span>
             },
         ];
  	return(

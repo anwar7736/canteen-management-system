@@ -8,7 +8,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
 import API from './../api/api';
-import {signOut} from 'next-auth/react';
+import {getSession, signOut} from 'next-auth/react';
 import {rememberSidebarScroll, restoreSidebarScroll} from '../../utils/sidebarScroll';
 import BrowserPushToggle from '../../components/BrowserPushToggle';
 import AssistantWidget from '../../components/AssistantWidget';
@@ -36,7 +36,7 @@ class SideBar extends Component {
         super(props);
         this.state = {
             sideNav: false,
-            redirectStatus: false,
+            authStatus: 'checking',
             signingOut: false,
             countLatest: '',
             user_id: '',
@@ -45,9 +45,33 @@ class SideBar extends Component {
         this.stopRealtime = null;
     }
 
-    componentDidMount() {
+    async componentDidMount() {
         restoreSidebarScroll();
-        if (!localStorage.getItem('login')) return;
+        try {
+            const session = await getSession();
+            const sessionUser = session?.user;
+            const tenantMatch = window.location.pathname.match(/^\/t\/([^/]+)/);
+            const routeTenantSlug = tenantMatch ? decodeURIComponent(tenantMatch[1]) : null;
+            const isMatchingAdmin = sessionUser?.role === 'admin'
+                && (!routeTenantSlug || sessionUser.tenantSlug === routeTenantSlug);
+
+            if (!isMatchingAdmin) {
+                this.setState({authStatus: 'unauthenticated'});
+                return;
+            }
+
+            localStorage.setItem('id', String(sessionUser.id));
+            localStorage.setItem('login', sessionUser.username || 'true');
+            if (sessionUser.tenantSlug) localStorage.setItem('tenant_slug', sessionUser.tenantSlug);
+            if (sessionUser.name) localStorage.setItem('name', sessionUser.name);
+            if (sessionUser.email) localStorage.setItem('email', sessionUser.email);
+            if (sessionUser.phone) localStorage.setItem('phone', sessionUser.phone);
+            this.setState({authStatus: 'authenticated'});
+        } catch (error) {
+            console.error('Unable to verify the admin session:', error);
+            this.setState({authStatus: 'unauthenticated'});
+            return;
+        }
 
         window.addEventListener('shop-logo-updated', this.handleShopLogoUpdated);
         const user_id = localStorage.getItem('id');
@@ -105,7 +129,7 @@ class SideBar extends Component {
             }
             await signOut({redirect: false});
             ['id', 'email', 'login', 'phone', 'tenant_slug'].forEach((key) => localStorage.removeItem(key));
-            this.setState({redirectStatus: true});
+            this.setState({authStatus: 'unauthenticated'});
         } catch (error) {
             console.error('Unable to sign out:', error);
             this.setState({signingOut: false});
@@ -123,15 +147,20 @@ class SideBar extends Component {
     };
 
     render() {
-        const {countLatest, sideNav, redirectStatus, shopLogo, signingOut} = this.state;
-        const isAuthenticated = Boolean(localStorage.getItem('login'));
+        const {countLatest, sideNav, authStatus, shopLogo, signingOut} = this.state;
         const shopName = localStorage.getItem('shop_name') || 'Canteen workspace';
+        const isAdminAuthRoute = /\/admin\/(login|email_verification|otp_verification|forget_password)\/?$/
+            .test(window.location.pathname);
 
-        if (!isAuthenticated) {
+        if (authStatus === 'checking' && !isAdminAuthRoute) {
+            return <main className="admin-auth-page" aria-busy="true" />;
+        }
+
+        if (authStatus !== 'authenticated') {
             return (
                 <Fragment>
-                    <main className="admin-auth-page">{this.props.children}</main>
-                    {redirectStatus && <Navigate to="/admin/login" replace/>}
+                    {isAdminAuthRoute && <main className="admin-auth-page">{this.props.children}</main>}
+                    {!isAdminAuthRoute && <Navigate to="/admin/login" replace/>}
                 </Fragment>
             );
         }
@@ -238,7 +267,6 @@ class SideBar extends Component {
                 </header>
                 <main className="admin-app-main">{this.props.children}</main>
                 <AssistantWidget panel="tenant-admin"/>
-                {redirectStatus && <Navigate to="/admin/login" replace/>}
             </Fragment>
         );
     }
