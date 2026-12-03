@@ -24,6 +24,12 @@ Broadcast::channel('user-status.{userId}', function ($user, $userId) {
         && $user->status === 'active';
 });
 
+Broadcast::channel('user-support.{userId}', function ($user, $userId) {
+    return $user->role === 'user'
+        && (int) $user->getKey() === (int) $userId
+        && $user->status === 'active';
+});
+
 Broadcast::channel('tenant-data.{tenantSlug}', function ($user, $tenantSlug) {
     $tenant = Tenant::query()
         ->where('slug', $tenantSlug)

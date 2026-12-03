@@ -70,6 +70,7 @@ export default function PlatformSupport() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activeConversation, setActiveConversation] = useState<SupportConversation | null>(null);
   const [reply, setReply] = useState('');
+  const [conversationReloadKey, setConversationReloadKey] = useState(0);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [sending, setSending] = useState(false);
@@ -80,8 +81,10 @@ export default function PlatformSupport() {
   const {typingByConversation, handleTyping} = useSupportTypingIndicators('platform_admin');
   const threadRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
+  const conversationLoadVersionRef = useRef(0);
 
   const loadConversation = useCallback(async (conversationId: number) => {
+    const requestVersion = ++conversationLoadVersionRef.current;
     const result = await readJson(await fetch(
       `/api/backend/platform/support/conversations/${conversationId}`,
       {cache: 'no-store'}
@@ -89,7 +92,9 @@ export default function PlatformSupport() {
     if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)) {
       throw new Error('The support conversation response was invalid.');
     }
-    setActiveConversation(result as SupportConversation);
+    if (requestVersion === conversationLoadVersionRef.current) {
+      setActiveConversation(result as SupportConversation);
+    }
   }, []);
 
   const markConversationRead = useCallback(async (conversationId: number) => {
@@ -116,6 +121,7 @@ export default function PlatformSupport() {
         ? {...conversation, unread_count: unreadCount}
         : conversation),
     }));
+    window.dispatchEvent(new Event('support-unread-updated'));
   }, []);
 
   useEffect(() => {
@@ -150,17 +156,9 @@ export default function PlatformSupport() {
 
     let active = true;
     setLoadingConversation(true);
-    fetch(`/api/backend/platform/support/conversations/${selectedId}`, { cache: 'no-store' })
-      .then(readJson)
-      .then(async (result) => {
-        if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)) {
-          throw new Error('The support conversation response was invalid.');
-        }
-        if (active) {
-          setActiveConversation(result as SupportConversation);
-          await markConversationRead(selectedId);
-        }
-      })
+    setError('');
+    loadConversation(selectedId)
+      .then(() => active ? markConversationRead(selectedId) : undefined)
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load this conversation.');
       })
@@ -169,8 +167,9 @@ export default function PlatformSupport() {
       });
     return () => {
       active = false;
+      conversationLoadVersionRef.current += 1;
     };
-  }, [markConversationRead, selectedId]);
+  }, [conversationReloadKey, loadConversation, markConversationRead, selectedId]);
 
   const realtimeChannels = useMemo(() => [
     'platform-support',
@@ -337,8 +336,10 @@ export default function PlatformSupport() {
                         key={conversation.id}
                         onClick={() => {
                           setSelectedId(conversation.id);
+                          setConversationReloadKey((current) => current + 1);
                           setReplyError('');
                           setReply('');
+                          setError('');
                         }}
                         className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''} ${unreadCount > 0 ? 'is-unread' : ''}`}
                       >

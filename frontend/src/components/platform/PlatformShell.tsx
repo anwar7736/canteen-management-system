@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
@@ -19,6 +19,7 @@ import {
 import { rememberSidebarScroll, restoreSidebarScroll } from '../../utils/sidebarScroll';
 import BrowserPushToggle from '../BrowserPushToggle';
 import AssistantWidget from '../AssistantWidget';
+import { subscribeToAppRealtime } from '../../lib/app-realtime';
 
 const navigation = [
   { href: '/platform', label: 'Overview', icon: faHouse },
@@ -35,10 +36,67 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [supportUnreadCount, setSupportUnreadCount] = useState(0);
+
+  const loadSupportUnreadCount = useCallback(async () => {
+    try {
+      const response = await fetch('/api/backend/platform/support/unread-count', {cache: 'no-store'});
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const message = result && typeof result === 'object' && 'message' in result
+          ? String(result.message)
+          : 'Unable to load support unread count.';
+        throw new Error(message);
+      }
+      if (
+        !result
+        || typeof result !== 'object'
+        || !('unread_count' in result)
+        || typeof result.unread_count !== 'number'
+        || !Number.isSafeInteger(result.unread_count)
+        || result.unread_count < 0
+      ) {
+        throw new Error('The support unread count response was invalid.');
+      }
+      setSupportUnreadCount(result.unread_count);
+    } catch (error) {
+      console.error('Unable to load platform support unread count:', error);
+    }
+  }, []);
+
+  const handleSupportCountVisibility = useCallback(() => {
+    if (document.visibilityState === 'visible') void loadSupportUnreadCount();
+  }, [loadSupportUnreadCount]);
 
   useEffect(() => {
     restoreSidebarScroll();
   }, [pathname]);
+
+  useEffect(() => {
+    void loadSupportUnreadCount();
+  }, [loadSupportUnreadCount, pathname]);
+
+  useEffect(() => {
+    const refresh = () => void loadSupportUnreadCount();
+    const stopRealtime = subscribeToAppRealtime({
+      tenantSlug: null,
+      userId: null,
+      supportChannels: ['platform-support'],
+      onSupportMessage: refresh,
+      onTenantDataChanged: () => {},
+      onAccessRevoked: () => {},
+    });
+    window.addEventListener('support-unread-updated', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', handleSupportCountVisibility);
+
+    return () => {
+      stopRealtime();
+      window.removeEventListener('support-unread-updated', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', handleSupportCountVisibility);
+    };
+  }, [loadSupportUnreadCount, handleSupportCountVisibility]);
 
   function isActive(href: string) {
     if (href !== '/platform') return pathname === href || pathname.startsWith(`${href}/`);
@@ -83,6 +141,11 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
             >
               <FontAwesomeIcon icon={icon} aria-hidden="true" />
               <span>{label}</span>
+              {href === '/platform/support' && supportUnreadCount > 0 && (
+                <span className="support-unread-nav-badge" aria-label={`${supportUnreadCount} unread messages`}>
+                  {supportUnreadCount > 99 ? '99+' : supportUnreadCount}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

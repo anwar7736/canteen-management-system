@@ -88,7 +88,8 @@ class PlatformAdminAssistantController extends Controller
             'action' => ['required', Rule::in(['send_selected_tenant_admin_notice'])],
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:5000'],
-            'tenant_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'all_tenants' => ['sometimes', 'boolean'],
+            'tenant_ids' => ['required_unless:all_tenants,true', 'array', 'min:1', 'max:50'],
             'tenant_ids.*' => [
                 'required',
                 'integer',
@@ -96,7 +97,24 @@ class PlatformAdminAssistantController extends Controller
                 Rule::exists('tenants', 'id')->where('status', 'active'),
             ],
         ]);
-        $tenantIds = array_values(array_unique(array_map('intval', $validated['tenant_ids'])));
+        $tenantIds = !empty($validated['all_tenants'])
+            ? Tenant::query()
+                ->where('status', 'active')
+                ->whereHas('users', fn ($query) => $query
+                    ->withoutGlobalScope(TenantScope::class)
+                    ->where('role', 'admin')
+                    ->where('status', 'active'))
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all()
+            : array_values(array_unique(array_map('intval', $validated['tenant_ids'])));
+        if ($tenantIds === []) {
+            throw ValidationException::withMessages([
+                'tenant_ids' => ['There are no active workspaces available for this notice.'],
+            ]);
+        }
+
         $tenants = Tenant::query()
             ->whereIn('id', $tenantIds)
             ->where('status', 'active')

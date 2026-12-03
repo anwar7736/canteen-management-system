@@ -13,6 +13,8 @@ type AppRealtimeOptions = {
   userId: string | null;
   onTenantDataChanged: () => void;
   onAccessRevoked: () => void;
+  supportChannels?: string[];
+  onSupportMessage?: () => void;
 };
 
 function isPusherClientConfiguration(value: unknown): value is PusherClientConfiguration {
@@ -35,6 +37,7 @@ export function subscribeToAppRealtime(options: AppRealtimeOptions): () => void 
 
   const connect = async () => {
     try {
+      const onSupportMessage = options.onSupportMessage;
       const response = await fetch('/api/backend/broadcasting/config', {cache: 'no-store'});
       const result: unknown = await response.json();
       if (!response.ok) {
@@ -51,6 +54,7 @@ export function subscribeToAppRealtime(options: AppRealtimeOptions): () => void 
       const channelNames = [
         options.tenantSlug ? `private-tenant-data.${options.tenantSlug}` : null,
         options.userId ? `private-user-status.${options.userId}` : null,
+        ...(options.supportChannels || []).map((channel) => `private-${channel}`),
       ].filter((channelName): channelName is string => channelName !== null);
       if (!channelNames.length) return;
 
@@ -74,6 +78,13 @@ export function subscribeToAppRealtime(options: AppRealtimeOptions): () => void 
           eventName: 'UserAccessRevoked',
           handler: options.onAccessRevoked,
         },
+        ...(onSupportMessage
+          ? (options.supportChannels || []).map((channelName) => ({
+              channelName: `private-${channelName}`,
+              eventName: 'SupportMessageSent',
+              handler: () => onSupportMessage(),
+            }))
+          : []),
       ];
 
       handlers.forEach(({channelName, eventName, handler}) => {

@@ -35,6 +35,7 @@ class SendNotification extends React.Component{
 		data : [],
 		...getCurrentMonthDateRange(),
 		filterError : '',
+		showSendModal : false,
 		show : false,
 		editID : '',
 		errors : {},
@@ -209,7 +210,27 @@ handleClose=()=>{
 }
 
 clearForm=()=>{
-	this.setState({author_name : '', msg_title : '', msg_body : '', email_body: '', receivers : '', errors: {}, formError: ''});
+	this.setState({
+		author_name : '',
+		msg_title : '',
+		msg_body : '',
+		email_body: '',
+		receivers : '',
+		submitBtn: 'Submit',
+		isDisabled: false,
+		errors: {},
+		formError: '',
+	});
+}
+
+openSendModal=()=>{
+	this.clearForm();
+	this.setState({showSendModal: true, activeTab: 'database'});
+}
+
+closeSendModal=()=>{
+	this.setState({showSendModal: false});
+	this.clearForm();
 }
 
 editIconOnClick=(id)=>{
@@ -287,7 +308,7 @@ EditNotification=()=>{
 }
 
  render(){
-		const {data, show, showReceiver, customChecked, allChecked, author_name, msg_title, msg_body, sender_email, sender_mobile, receivers, from_date, to_date, filterError} = this.state;
+		const {data, show, showSendModal, showReceiver, customChecked, allChecked, author_name, msg_title, msg_body, sender_email, sender_mobile, receivers, from_date, to_date, filterError} = this.state;
  	const columns = [
             {
                 name: 'Author',
@@ -338,11 +359,19 @@ EditNotification=()=>{
         ];
  	return(
  		<Fragment>
- 		<SideBar title="Send Notification">
+		<SideBar title="Messages">
 			<div className="animated zoomIn">
 				<div className="container-fluid p-3 p-md-4">
-			<h4 className="text-danger"><center>Send Notification</center></h4>
+			<div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2">
+				<h4 className="text-danger mb-0">Messages</h4>
+				<Button variant="primary" onClick={this.openSendModal}>Send message</Button>
+			</div>
 			<hr/>
+			<Modal centered scrollable animation={false} size="lg" show={showSendModal} onHide={this.closeSendModal}>
+				<Modal.Header closeButton>
+					<Modal.Title>Send message</Modal.Title>
+				</Modal.Header>
+				<Modal.Body>
 			  <div className="notification-tabs" role="tablist" aria-label="Notification delivery method">
 			    {[
 					{key: 'database', label: 'In-app message'},
@@ -447,9 +476,14 @@ EditNotification=()=>{
 			  </div>
 			</div>
 			)}
+					</Modal.Body>
+					<Modal.Footer>
+						<Button variant="outline-secondary" onClick={this.closeSendModal}>Close</Button>
+					</Modal.Footer>
+				</Modal>
 		<div>
 			<div className="m-4">
-			<h4 className="text-danger"><center>All Sending Notification List</center></h4><hr/>
+				<h4 className="text-danger"><center>Message history</center></h4><hr/>
 				  <div className="report-date-filters">
 					<label>From <input value={from_date} onChange={(event)=>this.handleDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
 					<label>To <input value={to_date} onChange={(event)=>this.handleDateFilterChange('to_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>

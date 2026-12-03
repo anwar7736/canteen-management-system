@@ -111,6 +111,7 @@ Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->
     Route::post('/impersonations', [PlatformAdminController::class, 'startImpersonation'])->middleware('throttle:10,1');
     Route::post('/impersonations/{impersonation}/end', [PlatformAdminController::class, 'endImpersonation']);
     Route::get('/payments', [PlatformAdminController::class, 'payments']);
+    Route::get('/support/unread-count', [SupportMessageController::class, 'platformUnreadCount']);
     Route::middleware(ApplyPlatformBroadcastSettings::class)->group(function () {
         Route::get('/support/conversations', [SupportMessageController::class, 'platformIndex']);
         Route::get('/support/conversations/{conversationId}', [SupportMessageController::class, 'platformShow']);
@@ -157,6 +158,7 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:u
     Route::get('/LastFivePaymentDetails/{token_no}', [DashboardController::class, 'LastFivePaymentDetails']);
     Route::get('/LastFiveMonthsStatements/{token_no}', [DashboardController::class, 'LastFiveMonthsStatements']);
     Route::get('/LastSevenDaysMealReport/{user_id}', [DashboardController::class, 'LastSevenDaysMealReport']);
+    Route::get('/user/support/unread-count', [SupportMessageController::class, 'memberUnreadCount']);
 
     Route::get('/GetTodayOrderInfo/{user_id}/{token_no}', [OrderMealController::class, 'GetTodayOrderInfo']);
     Route::post('/OrderDailyMeal', [OrderMealController::class, 'OrderDailyMeal']);
@@ -231,6 +233,7 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
     Route::get('/plans', [SubscriptionController::class, 'plans']);
     Route::get('/subscription', [SubscriptionController::class, 'current']);
     Route::post('/subscription/checkout', [SubscriptionController::class, 'checkout'])->middleware('throttle:10,1');
+    Route::get('/support/unread-count', [SupportMessageController::class, 'tenantUnreadCounts']);
     Route::middleware(ApplyPlatformBroadcastSettings::class)->group(function () {
         Route::get('/support/conversations', [SupportMessageController::class, 'tenantIndex']);
         Route::post('/support/conversations', [SupportMessageController::class, 'create']);

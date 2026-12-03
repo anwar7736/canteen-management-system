@@ -1,9 +1,9 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Link, NavLink, useLocation, useNavigate} from 'react-router-dom';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {
     faBars, faBell, faBookOpen, faChartLine, faHouse,
-    faEnvelope, faKey, faListCheck, faMoneyBillWave, faPowerOff, faShieldHalved, faUser,
+    faKey, faListCheck, faMoneyBillWave, faPowerOff, faShieldHalved, faUser,
     faComments,
 } from '@fortawesome/free-solid-svg-icons';
 import Axios from 'axios';
@@ -22,7 +22,6 @@ const primaryLinks = [
     {to: '/day_wise_meal', label: 'Meal reports', icon: faChartLine},
     {to: '/dailyMealItem', label: 'Meal schedule', icon: faBookOpen},
     {to: '/all_notification', label: 'Messages', icon: faBell},
-    {to: '/send_message', label: 'Send message', icon: faEnvelope},
     {to: '/support_chat', label: 'Chat with admin', icon: faComments},
 ];
 
@@ -32,11 +31,28 @@ function NavigationBar() {
     const [sideNav, setSideNav] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const [countLatest, setCountLatest] = useState('');
+    const [supportUnreadCount, setSupportUnreadCount] = useState(0);
     const [shopLogo, setShopLogo] = useState('');
     const [login, setLogin] = useState(false);
     const [displayName, setDisplayName] = useState('');
     const isAuthPage = /\/(?:login|email_verification|otp_verification|forget_password|reset_password)\/?$/.test(pathname);
     const showNavigation = login && !isAuthPage;
+
+    const loadSupportUnreadCount = useCallback(() => {
+        Axios.get(API.MemberSupportUnreadCount)
+            .then(({data}) => {
+                const unreadCount = Number(data?.unread_count);
+                if (!Number.isSafeInteger(unreadCount) || unreadCount < 0) {
+                    throw new Error('The support unread count response was invalid.');
+                }
+                setSupportUnreadCount(unreadCount);
+            })
+            .catch((error) => console.error('Unable to load support unread count:', error));
+    }, []);
+
+    const handleSupportCountVisibility = useCallback(() => {
+        if (document.visibilityState === 'visible') loadSupportUnreadCount();
+    }, [loadSupportUnreadCount]);
 
     useEffect(() => {
         restoreSidebarScroll();
@@ -96,15 +112,30 @@ function NavigationBar() {
     useEffect(() => {
         if (!showNavigation) return;
 
-        return subscribeToAppRealtime({
-            tenantSlug: localStorage.getItem('tenant_slug'),
-            userId: localStorage.getItem('id'),
+        const userId = localStorage.getItem('id');
+        const tenantSlug = localStorage.getItem('tenant_slug');
+        const stopRealtime = subscribeToAppRealtime({
+            tenantSlug,
+            userId,
+            supportChannels: userId ? [`user-support.${userId}`] : [],
+            onSupportMessage: loadSupportUnreadCount,
             onTenantDataChanged: () => window.dispatchEvent(new Event('tenant-data-changed')),
             onAccessRevoked: () => {
                 void logoutRef.current();
             },
         });
-    }, [showNavigation]);
+        window.addEventListener('support-unread-updated', loadSupportUnreadCount);
+        window.addEventListener('focus', loadSupportUnreadCount);
+        document.addEventListener('visibilitychange', handleSupportCountVisibility);
+        loadSupportUnreadCount();
+
+        return () => {
+            stopRealtime();
+            window.removeEventListener('support-unread-updated', loadSupportUnreadCount);
+            window.removeEventListener('focus', loadSupportUnreadCount);
+            document.removeEventListener('visibilitychange', handleSupportCountVisibility);
+        };
+    }, [showNavigation, loadSupportUnreadCount, handleSupportCountVisibility]);
 
     const openNotifications = () => {
         const userId = localStorage.getItem('id');
@@ -144,6 +175,11 @@ function NavigationBar() {
                                 {label === 'Messages' && Number(countLatest) > 0 && (
                                     <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">
                                         {countLatest}
+                                    </span>
+                                )}
+                                {label === 'Chat with admin' && supportUnreadCount > 0 && (
+                                    <span className="support-unread-nav-badge" aria-label={`${supportUnreadCount} unread messages`}>
+                                        {supportUnreadCount > 99 ? '99+' : supportUnreadCount}
                                     </span>
                                 )}
                             </NavLink>

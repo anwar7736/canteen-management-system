@@ -72,6 +72,8 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
   const [reply, setReply] = useState('');
   const [composing, setComposing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingConversation, setLoadingConversation] = useState(false);
+  const [conversationReloadKey, setConversationReloadKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -118,6 +120,7 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
         ? {...conversation, unread_count: data.unread_count}
         : conversation),
     }));
+    window.dispatchEvent(new Event('support-unread-updated'));
   }, [isMember]);
 
   useEffect(() => {
@@ -148,19 +151,26 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
   useEffect(() => {
     if (selectedId === null) {
       setActiveConversation(null);
+      setLoadingConversation(false);
       return;
     }
 
     let active = true;
+    setLoadingConversation(true);
+    setError('');
     loadConversation(selectedId)
       .then(() => active ? markConversationRead(selectedId) : undefined)
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : 'Unable to load this conversation.');
+      })
+      .finally(() => {
+        if (active) setLoadingConversation(false);
       });
     return () => {
       active = false;
+      conversationLoadVersionRef.current += 1;
     };
-  }, [loadConversation, markConversationRead, selectedId]);
+  }, [conversationReloadKey, loadConversation, markConversationRead, selectedId]);
 
   const realtimeChannels = useMemo(() => {
     const channels: string[] = [];
@@ -370,8 +380,11 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
                     onClick={() => {
                       setComposing(false);
                       setActiveConversation(null);
+                      setLoadingConversation(true);
                       setSelectedId(conversation.id);
+                      setConversationReloadKey((current) => current + 1);
                       setFieldErrors({});
+                      setError('');
                     }}
                     className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''} ${unreadCount > 0 ? 'is-unread' : ''}`}
                   >
@@ -580,6 +593,12 @@ export default function SupportChat({panel}: {panel: ChatPanel}) {
               </form>
               <div className="support-messenger-hint">Enter to send · Shift + Enter for a new line</div>
             </>
+          ) : loadingConversation ? (
+            <div className="support-messenger-empty" role="status">
+              <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>
+              <h3>Loading conversation</h3>
+              <p>Your messages will appear here in a moment.</p>
+            </div>
           ) : loading ? (
             <div className="support-messenger-empty">
               <span className="support-messenger-empty-mark"><FontAwesomeIcon icon={faComments} aria-hidden="true" /></span>

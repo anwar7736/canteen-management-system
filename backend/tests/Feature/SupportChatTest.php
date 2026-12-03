@@ -91,12 +91,24 @@ class SupportChatTest extends TestCase
                 'channel_name' => "private-support-conversations.{$conversationId}",
             ]);
         $authResponse->assertOk('Private channel authorization failed: '.$authResponse->getContent());
+        $this->withHeaders($headers)
+            ->postJson('/api/broadcasting/auth', [
+                'socket_id' => '1234.5678',
+                'channel_name' => "private-user-support.{$member->id}",
+            ])
+            ->assertOk();
 
         Sanctum::actingAs($otherMember, ['user']);
         $this->withHeaders($headers)
             ->postJson('/api/broadcasting/auth', [
                 'socket_id' => '1234.5678',
                 'channel_name' => "private-support-conversations.{$conversationId}",
+            ])
+            ->assertForbidden();
+        $this->withHeaders($headers)
+            ->postJson('/api/broadcasting/auth', [
+                'socket_id' => '1234.5678',
+                'channel_name' => "private-user-support.{$member->id}",
             ])
             ->assertForbidden();
         $this->withHeaders($headers)
@@ -125,6 +137,11 @@ class SupportChatTest extends TestCase
             ->assertJsonPath('data.0.creator.name', 'Chat member')
             ->assertJsonPath('data.0.latest_message.body', 'Is dinner available today?');
         $this->withHeaders($headers)
+            ->getJson('/api/tenant/support/unread-count')
+            ->assertOk()
+            ->assertJsonPath('platform_support', 0)
+            ->assertJsonPath('member_chats', 1);
+        $this->withHeaders($headers)
             ->postJson("/api/tenant/member-conversations/{$conversationId}/messages", [
                 'body' => 'Yes, dinner is available.',
             ])
@@ -136,6 +153,10 @@ class SupportChatTest extends TestCase
             ->assertJsonPath('data.0.latest_message.body', 'Yes, dinner is available.');
 
         Sanctum::actingAs($member, ['user']);
+        $this->withHeaders($headers)
+            ->getJson('/api/user/support/unread-count')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1);
         $this->withHeaders($headers)
             ->getJson("/api/user/support/conversations/{$conversationId}")
             ->assertOk()
@@ -320,6 +341,9 @@ class SupportChatTest extends TestCase
         $this->getJson('/api/platform/support/conversations')
             ->assertOk()
             ->assertJsonPath('data.0.unread_count', 1);
+        $this->getJson('/api/platform/support/unread-count')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1);
         $this->postJson("/api/platform/support/conversations/{$platformConversationId}/read")
             ->assertOk()
             ->assertJsonPath('unread_count', 0);

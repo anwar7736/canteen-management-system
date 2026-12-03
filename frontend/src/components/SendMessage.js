@@ -54,6 +54,8 @@ SendMessage=(e)=>{
 							msg_body : '',
 							errors: {},
 							formError: '',
+						}, () => {
+							if (this.props.onSuccess) this.props.onSuccess();
 						});
                    }
                    else if(response.status===200 && response.data===0)
@@ -78,9 +80,9 @@ SendMessage=(e)=>{
  render(){
  	return(
  		<Fragment>
- 			<div className="container mt-4 col-lg-5 col-md-5 col-sm-8 col-xs-12 animated zoomIn">
+			<div className={this.props.inModal ? '' : 'container mt-4 col-lg-5 col-md-5 col-sm-8 col-xs-12 animated zoomIn'}>
  						<Form onSubmit={this.SendMessage}>
- 								<h2 className="text-center text-danger">Send Message To Admin</h2>
+				{!this.props.inModal && <h2 className="text-center text-danger">Send Message To Admin</h2>}
 						  <Form.Group controlId="formBasicPassword">
 						    <Form.Label>Enter Your Fullname</Form.Label>
 						    <Form.Control value={this.state.author_name} isInvalid={Boolean(this.state.errors.author_name)} aria-invalid={Boolean(this.state.errors.author_name)} onChange={(e)=>{this.setState({author_name:e.target.value, errors: {...this.state.errors, author_name: ''}, formError: ''})}} type="text" placeholder="Enter your fullname..." />
@@ -98,11 +100,11 @@ SendMessage=(e)=>{
 						  </Form.Group>
 						  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
 						  <Button disabled={this.state.isDisabled} variant="success" className="btn-block" type="submit">
-						  {this.state.submitBtn}
+						  {this.state.isDisabled ? 'Sending...' : this.props.inModal ? 'Send message' : this.state.submitBtn}
 						  </Button><br/>
-						    <Link to="/">
+						    {!this.props.inModal && <Link to="/">
 						    <p className="forget-pass">Back to Home</p>
-						    </Link>
+						    </Link>}
 						</Form><br/><br/>
  			</div>
  		</Fragment>

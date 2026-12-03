@@ -19,20 +19,25 @@ class SupportMessageSent implements ShouldBroadcastNow
         public readonly int $messageId,
         public readonly int $tenantId,
         public readonly string $tenantSlug,
-        public readonly string $conversationType
+        public readonly string $conversationType,
+        public readonly ?int $memberUserId = null
     ) {
     }
 
     public function broadcastOn(): array
     {
-        $inboxChannel = $this->conversationType === 'platform'
-            ? new PrivateChannel('platform-support')
-            : new PrivateChannel('tenant-support.'.$this->tenantSlug);
-
-        return [
+        $channels = [
             new PrivateChannel('support-conversations.'.$this->conversationId),
-            $inboxChannel,
+            new PrivateChannel('tenant-support.'.$this->tenantSlug),
         ];
+
+        if ($this->conversationType === 'platform') {
+            $channels[] = new PrivateChannel('platform-support');
+        } elseif ($this->memberUserId !== null) {
+            $channels[] = new PrivateChannel('user-support.'.$this->memberUserId);
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string

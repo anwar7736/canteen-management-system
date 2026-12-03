@@ -224,6 +224,33 @@ class AssistantActionWorkflowTest extends TestCase
         $this->postJson("/api/platform/assistant/notices/drafts/{$draftId}/confirm")
             ->assertStatus(409);
         $this->assertSame(2, DB::table('notifications')->count());
+
+        $suspendedTenant = $this->createTenant('assistant-action-suspended');
+        $this->createUser($suspendedTenant, 'admin', 'suspended-tenant-admin');
+        $suspendedTenant->update(['status' => 'suspended']);
+
+        $allTenantsDraft = $this->postJson('/api/platform/assistant/notices/drafts', [
+            'action' => 'send_selected_tenant_admin_notice',
+            'title' => 'All active workspaces',
+            'body' => 'Platform-wide update.',
+            'all_tenants' => true,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('tenant_count', 2)
+            ->assertJsonPath('recipient_count', 2);
+        $allTenantsDraftId = $allTenantsDraft->json('draft_id');
+
+        $this->postJson("/api/platform/assistant/notices/drafts/{$allTenantsDraftId}/confirm")
+            ->assertOk()
+            ->assertJsonPath('tenant_count', 2)
+            ->assertJsonPath('recipient_count', 2);
+        $this->assertDatabaseMissing('notifications', ['tenant_id' => $suspendedTenant->id]);
+        $this->assertDatabaseHas('assistant_action_audits', [
+            'id' => $allTenantsDraftId,
+            'status' => 'confirmed',
+            'recipient_count' => 2,
+            'tenant_count' => 2,
+        ]);
     }
 
     public function test_platform_admin_can_suspend_and_reactivate_a_tenant_with_confirmation(): void

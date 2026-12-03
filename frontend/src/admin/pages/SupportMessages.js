@@ -38,6 +38,7 @@ class SupportMessages extends Component {
     typingIdleTimer = null;
     lastTypingSentAt = 0;
     typingConversationId = null;
+    conversationLoadRequestId = 0;
     threadRef = React.createRef();
     isAtBottom = true;
 
@@ -46,6 +47,7 @@ class SupportMessages extends Component {
     }
 
     componentWillUnmount() {
+        this.conversationLoadRequestId += 1;
         this.stopTyping();
         this.typingTimers.forEach((timer) => clearTimeout(timer));
         this.typingTimers.clear();
@@ -66,17 +68,23 @@ class SupportMessages extends Component {
 
     handleRealtimeMessage = (event) => {
         if (event.conversation_id === this.state.selectedId) {
+            const requestId = ++this.conversationLoadRequestId;
             Axios.get(`${API.SupportConversations}/${event.conversation_id}`)
-                .then(({data}) => this.setState({activeConversation: data}, () => {
-                    this.markConversationRead(event.conversation_id)
-                        .then(this.loadConversations)
-                        .catch((error) => this.setState({
-                            error: getFormError(error, 'Unable to mark this conversation as read.'),
-                        }));
-                }))
-                .catch((error) => this.setState({
-                    error: getFormError(error, 'Unable to refresh this conversation.'),
-                }));
+                .then(({data}) => {
+                    if (requestId !== this.conversationLoadRequestId || this.state.selectedId !== event.conversation_id) return;
+                    this.setState({activeConversation: data}, () => {
+                        this.markConversationRead(event.conversation_id)
+                            .then(this.loadConversations)
+                            .catch((error) => this.setState({
+                                error: getFormError(error, 'Unable to mark this conversation as read.'),
+                            }));
+                    });
+                })
+                .catch((error) => {
+                    if (requestId === this.conversationLoadRequestId) {
+                        this.setState({error: getFormError(error, 'Unable to refresh this conversation.')});
+                    }
+                });
         } else {
             this.loadConversations();
         }
@@ -167,25 +175,40 @@ class SupportMessages extends Component {
                 conversations: state.conversations.map((conversation) => conversation.id === id
                     ? {...conversation, unread_count: data.unread_count}
                     : conversation),
-            }));
+            }), () => window.dispatchEvent(new Event('support-unread-updated')));
         });
 
     openConversation = (id) => {
         this.stopTyping();
+        const requestId = ++this.conversationLoadRequestId;
         this.isAtBottom = true;
         this.setState({showScrollToBottom: false});
-        this.setState({selectedId: id, composing: false, loadingConversation: true, error: '', fieldErrors: {}});
+        this.setState({
+            selectedId: id,
+            activeConversation: null,
+            composing: false,
+            loadingConversation: true,
+            error: '',
+            fieldErrors: {},
+        });
         Axios.get(`${API.SupportConversations}/${id}`)
-            .then(({data}) => this.setState({activeConversation: data, loadingConversation: false}, () => {
-                this.markConversationRead(id).catch((error) => this.setState({
-                    error: getFormError(error, 'Unable to mark this conversation as read.'),
-                }));
-            }))
-            .catch((error) => this.setState({
-                activeConversation: null,
-                loadingConversation: false,
-                error: getFormError(error, 'Unable to load this conversation.'),
-            }));
+            .then(({data}) => {
+                if (requestId !== this.conversationLoadRequestId || this.state.selectedId !== id) return;
+                this.setState({activeConversation: data, loadingConversation: false}, () => {
+                    this.markConversationRead(id).catch((error) => this.setState({
+                        error: getFormError(error, 'Unable to mark this conversation as read.'),
+                    }));
+                });
+            })
+            .catch((error) => {
+                if (requestId === this.conversationLoadRequestId) {
+                    this.setState({
+                        activeConversation: null,
+                        loadingConversation: false,
+                        error: getFormError(error, 'Unable to load this conversation.'),
+                    });
+                }
+            });
     };
 
     scrollToBottom = (behavior = 'smooth') => {
@@ -208,6 +231,7 @@ class SupportMessages extends Component {
 
     startConversation = () => {
         this.stopTyping();
+        this.conversationLoadRequestId += 1;
         this.setState({
             activeConversation: null,
             selectedId: null,
@@ -217,6 +241,11 @@ class SupportMessages extends Component {
             error: '',
             fieldErrors: {},
         });
+    };
+
+    closeConversation = () => {
+        this.conversationLoadRequestId += 1;
+        this.setState({activeConversation: null, selectedId: null, loadingConversation: false});
     };
 
     createConversation = (event) => {
@@ -489,7 +518,7 @@ class SupportMessages extends Component {
                                         <button
                                             type="button"
                                             className="support-messenger-back"
-                                            onClick={() => this.setState({activeConversation: null, selectedId: null})}
+                                            onClick={this.closeConversation}
                                             aria-label="Back to conversations"
                                         >
                                             <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />

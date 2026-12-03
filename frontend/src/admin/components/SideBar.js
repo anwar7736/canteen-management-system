@@ -39,6 +39,8 @@ class SideBar extends Component {
             authStatus: 'checking',
             signingOut: false,
             countLatest: '',
+            platformSupportUnreadCount: 0,
+            memberChatsUnreadCount: 0,
             user_id: '',
             shopLogo: '',
         };
@@ -74,10 +76,16 @@ class SideBar extends Component {
         }
 
         window.addEventListener('shop-logo-updated', this.handleShopLogoUpdated);
+        window.addEventListener('support-unread-updated', this.loadSupportUnreadCounts);
+        window.addEventListener('focus', this.loadSupportUnreadCounts);
+        document.addEventListener('visibilitychange', this.handleVisibilityChange);
         const user_id = localStorage.getItem('id');
+        const tenantSlug = localStorage.getItem('tenant_slug');
         this.stopRealtime = subscribeToAppRealtime({
-            tenantSlug: localStorage.getItem('tenant_slug'),
+            tenantSlug,
             userId: user_id,
+            supportChannels: tenantSlug ? [`tenant-support.${tenantSlug}`] : [],
+            onSupportMessage: this.loadSupportUnreadCounts,
             onTenantDataChanged: () => window.dispatchEvent(new Event('tenant-data-changed')),
             onAccessRevoked: () => {
                 void this.Logout();
@@ -87,6 +95,7 @@ class SideBar extends Component {
             user_id,
             shopLogo: localStorage.getItem('shop_logo') || '',
         });
+        this.loadSupportUnreadCounts();
         Axios.get(API.CountLastest + user_id)
             .then((res) => this.setState({countLatest: res.data}))
             .catch((error) => console.error('Unable to load admin notifications:', error));
@@ -109,8 +118,33 @@ class SideBar extends Component {
 
     componentWillUnmount() {
         window.removeEventListener('shop-logo-updated', this.handleShopLogoUpdated);
+        window.removeEventListener('support-unread-updated', this.loadSupportUnreadCounts);
+        window.removeEventListener('focus', this.loadSupportUnreadCounts);
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
         if (this.stopRealtime) this.stopRealtime();
     }
+
+    loadSupportUnreadCounts = () => {
+        Axios.get(API.SupportUnreadCount)
+            .then(({data}) => {
+                const platformSupportUnreadCount = Number(data?.platform_support);
+                const memberChatsUnreadCount = Number(data?.member_chats);
+                if (
+                    !Number.isSafeInteger(platformSupportUnreadCount)
+                    || platformSupportUnreadCount < 0
+                    || !Number.isSafeInteger(memberChatsUnreadCount)
+                    || memberChatsUnreadCount < 0
+                ) {
+                    throw new Error('The support unread counts response was invalid.');
+                }
+                this.setState({platformSupportUnreadCount, memberChatsUnreadCount});
+            })
+            .catch((error) => console.error('Unable to load support unread counts:', error));
+    };
+
+    handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') this.loadSupportUnreadCounts();
+    };
 
     handleShopLogoUpdated = (event) => {
         this.setState({shopLogo: typeof event.detail === 'string' ? event.detail : ''});
@@ -147,7 +181,10 @@ class SideBar extends Component {
     };
 
     render() {
-        const {countLatest, sideNav, authStatus, shopLogo, signingOut} = this.state;
+        const {
+            countLatest, sideNav, authStatus, shopLogo, signingOut,
+            platformSupportUnreadCount, memberChatsUnreadCount,
+        } = this.state;
         const shopName = localStorage.getItem('shop_name') || 'Canteen workspace';
         const isAdminAuthRoute = /\/admin\/(login|email_verification|otp_verification|forget_password)\/?$/
             .test(window.location.pathname);
@@ -196,6 +233,16 @@ class SideBar extends Component {
                                 {label === 'Notifications' && Number(countLatest) > 0 && (
                                     <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">
                                         {countLatest}
+                                    </span>
+                                )}
+                                {label === 'Platform support' && platformSupportUnreadCount > 0 && (
+                                    <span className="support-unread-nav-badge" aria-label={`${platformSupportUnreadCount} unread messages`}>
+                                        {platformSupportUnreadCount > 99 ? '99+' : platformSupportUnreadCount}
+                                    </span>
+                                )}
+                                {label === 'Member chats' && memberChatsUnreadCount > 0 && (
+                                    <span className="support-unread-nav-badge" aria-label={`${memberChatsUnreadCount} unread messages`}>
+                                        {memberChatsUnreadCount > 99 ? '99+' : memberChatsUnreadCount}
                                     </span>
                                 )}
                             </NavLink>

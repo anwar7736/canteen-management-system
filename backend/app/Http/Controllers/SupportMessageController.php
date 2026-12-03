@@ -16,6 +16,50 @@ use Illuminate\Support\Facades\DB;
 
 class SupportMessageController extends Controller
 {
+    public function tenantUnreadCounts(Request $request): array
+    {
+        $tenantId = app(TenantContext::class)->id();
+        $reader = $request->user();
+
+        return [
+            'platform_support' => $this->countUnreadMessages(
+                SupportConversation::query()
+                    ->where('tenant_id', $tenantId)
+                    ->where('conversation_type', 'platform'),
+                $reader
+            ),
+            'member_chats' => $this->countUnreadMessages(
+                SupportConversation::query()
+                    ->where('tenant_id', $tenantId)
+                    ->where('conversation_type', 'member'),
+                $reader
+            ),
+        ];
+    }
+
+    public function memberUnreadCount(Request $request): array
+    {
+        return [
+            'unread_count' => $this->countUnreadMessages(
+                SupportConversation::query()
+                    ->where('tenant_id', app(TenantContext::class)->id())
+                    ->where('conversation_type', 'member')
+                    ->where('created_by_id', $request->user()->getKey()),
+                $request->user()
+            ),
+        ];
+    }
+
+    public function platformUnreadCount(Request $request): array
+    {
+        return [
+            'unread_count' => $this->countUnreadMessages(
+                SupportConversation::query()->where('conversation_type', 'platform'),
+                $request->user()
+            ),
+        ];
+    }
+
     public function tenantIndex(Request $request)
     {
         $tenantId = app(TenantContext::class)->id();
@@ -353,7 +397,8 @@ class SupportMessageController extends Controller
             (int) $message->getKey(),
             (int) $conversation->tenant_id,
             (string) $conversation->tenant()->value('slug'),
-            $conversation->conversation_type
+            $conversation->conversation_type,
+            $conversation->conversation_type === 'member' ? (int) $conversation->created_by_id : null
         ));
     }
 
@@ -436,6 +481,18 @@ class SupportMessageController extends Controller
                     );
             },
         ]);
+    }
+
+    private function countUnreadMessages(Builder $conversations, User $reader): int
+    {
+        $unreadConversations = $this->withUnreadCount(
+            $conversations->select('support_conversations.id'),
+            $reader
+        );
+
+        return (int) DB::query()
+            ->fromSub($unreadConversations->toBase(), 'unread_conversations')
+            ->sum('unread_count');
     }
 
     private function recordConversationRead(SupportConversation $conversation, User $reader)
