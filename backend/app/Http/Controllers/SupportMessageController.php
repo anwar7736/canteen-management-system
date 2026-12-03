@@ -68,7 +68,7 @@ class SupportMessageController extends Controller
             ->where('tenant_id', $tenantId)
             ->where('conversation_type', 'platform'), $request->user())
             ->with([
-                'creator:id,name,username',
+                'creator:id,name,username,photo',
                 'latestMessage',
             ])
             ->withCount('messages')
@@ -146,9 +146,10 @@ class SupportMessageController extends Controller
             ->where('conversation_type', 'platform'), $request->user())
             ->with([
                 'tenant:id,name,slug',
+                'tenant.adminProfile:id,tenant_id,shop_logo',
                 'creator' => fn ($query) => $query
                     ->withoutGlobalScope(TenantScope::class)
-                    ->select('id', 'name', 'username'),
+                    ->select('id', 'name', 'username', 'photo'),
                 'latestMessage',
             ])
             ->withCount('messages')
@@ -271,7 +272,7 @@ class SupportMessageController extends Controller
         return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'member'), $request->user())
-            ->with(['creator:id,name,username'])
+            ->with(['creator:id,name,username,photo'])
             ->with('latestMessage')
             ->withCount('messages')
             ->orderByDesc('updated_at')
@@ -448,14 +449,20 @@ class SupportMessageController extends Controller
     private function loadConversation(SupportConversation $conversation, bool $includeTenant): array
     {
         $conversation->load([
+            'creator' => fn ($query) => $query
+                ->withoutGlobalScope(TenantScope::class)
+                ->select('id', 'name', 'username', 'photo'),
             'messages' => fn ($query) => $query->orderBy('id'),
             'messages.author' => fn ($query) => $query
                 ->withoutGlobalScope(TenantScope::class)
-                ->select('id', 'name', 'username', 'role'),
+                ->select('id', 'name', 'username', 'role', 'photo'),
         ]);
 
         if ($includeTenant) {
-            $conversation->load('tenant:id,name,slug');
+            $conversation->load([
+                'tenant:id,name,slug',
+                'tenant.adminProfile:id,tenant_id,shop_logo',
+            ]);
         }
 
         return $conversation->toArray();

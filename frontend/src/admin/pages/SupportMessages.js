@@ -483,6 +483,7 @@ class SupportMessages extends Component {
                                                 Message
                                                 <textarea
                                                     id="support-first-message"
+                                                    autoFocus
                                                     rows={5}
                                                     maxLength={20000}
                                                     value={firstMessage}
@@ -584,6 +585,7 @@ class SupportMessages extends Component {
                                     <form noValidate onSubmit={this.sendReply} className="support-messenger-composer">
                                         <label className="support-messenger-input-wrap">
                                             <textarea
+                                                autoFocus
                                                 value={reply}
                                                 onChange={(event) => {
                                                     const value = event.target.value;

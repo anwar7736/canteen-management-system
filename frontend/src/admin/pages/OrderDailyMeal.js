@@ -50,6 +50,7 @@ class OrderDailyMeal extends React.Component{
             errors : {},
             formError : '',
             saving : false,
+            updatingStatusId: null,
 
         }
     componentDidMount(){
@@ -306,13 +307,34 @@ class OrderDailyMeal extends React.Component{
                  })
             }
 
+    changeMealStatus=(order)=>{
+        const meal_status = order.status === 'Pending'
+            ? 'Processing'
+            : order.status === 'Processing'
+                ? 'Completed'
+                : null;
+        if (!meal_status || this.state.updatingStatusId !== null) return;
+
+        this.setState({updatingStatusId: order.id});
+        Axios.post(API.ChangeMealStatus, {order_id: order.id, meal_status})
+            .then(({data})=>{
+                if (data !== 1) throw new Error('The meal order status could not be updated.');
+                cogoToast.success(`Meal order marked ${meal_status.toLowerCase()}.`);
+                this.loadOrdersByDateRange();
+            })
+            .catch(error=>{
+                cogoToast.error(getFormError(error, 'Unable to update the meal order status.'));
+            })
+            .finally(()=>{
+                this.setState({updatingStatusId: null});
+            });
+    }
+
 
     restoreOrder=()=>{
         const order_id = localStorage.getItem('deleted_order_id');
         Axios.get(API.RestoreTodayOrder + order_id)
                  .then(response=>{
-                         //this.setState({undoBtn : 'd-none', isDisabled : true});
-                         // localStorage.removeItem('deleted_order_id');
                          this.loadOrdersByDateRange();
                         cogoToast.success('Your today order restored successfully');
                  })
@@ -376,7 +398,7 @@ class OrderDailyMeal extends React.Component{
     }
 
  render(){
-    const {lunch, dinner, notes, btnText, dataTable, members, memberLoadError, deliveryPartners, deliveryLoadError, defaultDeliveryCharge, delivery_partner_id, delivery_charge, yes, no, show, token_no, isDisabled, undoBtn, meal_given_date, editID, from_date, to_date, filterError} = this.state;
+    const {lunch, dinner, notes, btnText, dataTable, members, memberLoadError, deliveryPartners, deliveryLoadError, defaultDeliveryCharge, delivery_partner_id, delivery_charge, yes, no, show, token_no, undoBtn, meal_given_date, editID, from_date, to_date, filterError} = this.state;
 
  	const columns = [
             {
@@ -434,12 +456,22 @@ class OrderDailyMeal extends React.Component{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
-                width: '104px',
-                minWidth: '104px',
+                width: '156px',
+                minWidth: '156px',
                 cell: row => row.status === 'Completed' ? (
                     <span className="text-muted">Locked</span>
                 ) : (
                     <div className="table-action-group">
+                        <button
+                            type="button"
+                            onClick={()=>this.changeMealStatus(row)}
+                            className="table-action-button table-action-success"
+                            disabled={this.state.updatingStatusId === row.id}
+                            title={row.status === 'Pending' ? 'Start processing' : 'Complete order'}
+                            aria-label={row.status === 'Pending' ? 'Start processing' : 'Complete order'}
+                        >
+                            <i className={`fa ${row.status === 'Pending' ? 'fa-play' : 'fa-check'}`}/>
+                        </button>
                         <button type="button" onClick={this.editIconOnClick.bind(this,row.id)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
                             <i className="fa fa-edit"/>
                         </button>

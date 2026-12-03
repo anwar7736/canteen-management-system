@@ -194,14 +194,30 @@ class OrderMealController extends Controller
                 : $this->defaultDeliveryCharge())
             : 0;
 
-        $order_count = OrderMeal::where([
-                        'user_id'=>$user_id, 
-                        'token_no'=>$token_no, 
-                        'meal_given_date'=> $meal_given_date
-                        ])->first();
-        if ($order_count) {
-            return response()->json(['message' => "Today's order has already been placed."], 409);
-        } else {
+        $order = DB::transaction(function () use (
+            $user_id,
+            $token_no,
+            $meal_given_date,
+            $lunch,
+            $dinner,
+            $lunch_amount,
+            $dinner_amount,
+            $total_amount,
+            $total_meal,
+            $deliveryCharge,
+            $actor,
+            $parcel,
+            $validated,
+            $notes
+        ) {
+            User::query()->whereKey($user_id)->lockForUpdate()->firstOrFail();
+            $existingOrder = OrderMeal::where([
+                'user_id' => $user_id,
+                'token_no' => $token_no,
+                'meal_given_date' => $meal_given_date,
+            ])->exists();
+            if ($existingOrder) return null;
+
             $order = new OrderMeal;
             $order->user_id = $user_id;
             $order->token_no = $token_no;
@@ -219,22 +235,30 @@ class OrderMealController extends Controller
             $order->notes = $notes;
             $order->meal_given_date = $meal_given_date;
             $order->status = 'Pending';
-            $result = $order->save();
-
-            if($result)
-            {
-                $this->refreshMonthlyStatement((string) $token_no, $meal_given_date);
-                $this->notifyOrderChange(
-                    $actor,
-                    $user,
-                    $actor->role === 'admin' ? 'Meal order placed' : 'New meal order',
-                    $actor->role === 'admin'
-                        ? "Your meal order for {$meal_given_date} was placed by the admin."
-                        : e($actor->name)." placed a meal order for {$meal_given_date}."
-                );
-                return $result;
+            if (!$order->save()) {
+                throw new \RuntimeException('The meal order could not be saved.');
             }
+
+            return $order;
+        });
+
+        if (!$order) {
+            return response()->json([
+                'message' => "An order already exists for this member on {$meal_given_date}. Choose another date or update the existing order.",
+            ], 409);
         }
+
+        $this->refreshMonthlyStatement((string) $token_no, $meal_given_date);
+        $this->notifyOrderChange(
+            $actor,
+            $user,
+            $actor->role === 'admin' ? 'Meal order placed' : 'New meal order',
+            $actor->role === 'admin'
+                ? "Your meal order for {$meal_given_date} was placed by the admin."
+                : e($actor->name)." placed a meal order for {$meal_given_date}."
+        );
+
+        return 1;
     }
 
     public function GetTodayOrderInfo(Request $req)

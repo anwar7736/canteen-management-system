@@ -2004,15 +2004,16 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
 
           <form onSubmit={sendMessage} className="shrink-0 border-t border-[var(--border)] p-3">
             {(voiceInputActive || voiceInterimText) && (
-              <p role="status" className="mb-2 text-xs text-[var(--text-secondary)]">
+              <p role="status" className="mb-3 text-xs text-[var(--text-secondary)]">
                 {voiceInputActive ? 'Listening…' : 'Transcribing…'} {voiceInterimText}
               </p>
             )}
             {voiceInputError && (
-              <p role="alert" className="mb-2 text-xs text-rose-600">{voiceInputError}</p>
+              <p role="alert" className="mb-3 text-xs text-rose-600">{voiceInputError}</p>
             )}
             <div className="flex items-end gap-2">
             <textarea
+              autoFocus
               value={input}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
@@ -2065,15 +2066,17 @@ export default function AssistantWidget({panel = 'member'}: {panel?: AssistantPa
           onClick={() => setOpen(true)}
           aria-expanded={false}
           aria-label="Open canteen assistant"
-          className="grid h-14 w-14 place-items-center rounded-full bg-emerald-600 text-xl text-white shadow-lg transition hover:bg-emerald-700"
+          className="assistant-widget-launcher"
         >
-          <Image
-            src="/support.jpg"
-            alt=""
-            width={56}
-            height={56}
-            className="h-full w-full rounded-full object-cover"
-          />
+          <span className="assistant-widget-launcher-image">
+            <Image
+              src="/support.jpg"
+              alt=""
+              width={56}
+              height={56}
+              className="h-full w-full object-contain"
+            />
+          </span>
         </button>
       )}
     </div>

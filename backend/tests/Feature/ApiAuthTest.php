@@ -926,6 +926,14 @@ class ApiAuthTest extends TestCase
             ->postJson('/api/OrderDailyMeal', $order)
             ->assertOk();
 
+        $this->withToken($userToken)
+            ->postJson('/api/OrderDailyMeal', $order)
+            ->assertConflict()
+            ->assertJsonPath(
+                'message',
+                "An order already exists for this member on {$futureDate}. Choose another date or update the existing order."
+            );
+
         $memberOrderNotificationId = DB::table('notifications')
             ->where('tenant_id', $tenant->id)
             ->where('author_id', $member->id)

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Events\SupportMessageSent;
 use App\Events\SupportTypingStatus;
 use Illuminate\Broadcasting\PrivateChannel;
+use App\Models\AdminProfile;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantSubscription;
@@ -407,6 +408,67 @@ class SupportChatTest extends TestCase
         $this->withHeaders(['Authorization' => 'Bearer '.$adminToken])
             ->postJson('/api/broadcasting/auth', $payload)
             ->assertStatus(400);
+    }
+
+    public function test_support_payloads_include_member_photos_and_tenant_logos(): void
+    {
+        $member = $this->createUser('user', 'avatar-member');
+        $member->forceFill(['photo' => 'members/avatar-member.jpg'])->save();
+        $admin = $this->createUser('admin', 'avatar-admin');
+        $admin->forceFill(['photo' => 'admins/avatar-admin.jpg'])->save();
+        AdminProfile::create([
+            'shop_logo' => 'canteens/avatar-logo.png',
+            'shop_name' => 'Avatar Canteen',
+            'shop_address' => '1 Example Road',
+            'shop_owner' => 'Canteen Owner',
+            'username' => 'avatar-admin',
+            'owner_phone' => '01700000001',
+            'owner_email' => 'avatar-admin@example.test',
+        ]);
+        $headers = ['X-Tenant-Slug' => $this->tenant->slug];
+
+        Sanctum::actingAs($member, ['user']);
+        $conversationId = $this->withHeaders($headers)
+            ->postJson('/api/user/support/conversations', [
+                'subject' => 'Avatar test',
+                'body' => 'Member message.',
+            ])
+            ->assertCreated()
+            ->json('id');
+        $this->withHeaders($headers)
+            ->getJson("/api/user/support/conversations/{$conversationId}")
+            ->assertOk()
+            ->assertJsonPath('messages.0.author.photo', 'members/avatar-member.jpg');
+
+        Sanctum::actingAs($admin, ['admin']);
+        $platformConversationId = $this->withHeaders($headers)
+            ->postJson('/api/tenant/support/conversations', [
+                'subject' => 'Tenant logo test',
+                'body' => 'Tenant admin message.',
+            ])
+            ->assertCreated()
+            ->json('id');
+
+        app(TenantContext::class)->setPlatformContext();
+        $platformAdmin = User::withoutGlobalScopes()->forceCreate([
+            'tenant_id' => null,
+            'name' => 'Avatar Platform Admin',
+            'username' => 'avatar-platform-admin',
+            'email' => 'avatar-platform-admin@example.test',
+            'phone' => '01700000002',
+            'token_no' => 999003,
+            'role' => 'platform_admin',
+            'status' => 'active',
+            'password' => 'correct-password',
+        ]);
+        Sanctum::actingAs($platformAdmin, ['platform_admin']);
+        $this->getJson('/api/platform/support/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.tenant.admin_profile.shop_logo', 'canteens/avatar-logo.png');
+        $this->getJson("/api/platform/support/conversations/{$platformConversationId}")
+            ->assertOk()
+            ->assertJsonPath('tenant.admin_profile.shop_logo', 'canteens/avatar-logo.png')
+            ->assertJsonPath('messages.0.author.photo', 'admins/avatar-admin.jpg');
     }
 
     private function createUser(string $role, string $username, ?Tenant $tenant = null): User

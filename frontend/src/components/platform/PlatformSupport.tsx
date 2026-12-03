@@ -1,19 +1,20 @@
 'use client';
 
-import { Fragment, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowDown, faArrowLeft, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faStop } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faChevronDown, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faStop } from '@fortawesome/free-solid-svg-icons';
 import TypingIndicator from '../TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators } from '../../lib/support-realtime';
-import { formatChatTime, formatMessageDay, formatMessageTime, getChatInitials, getChatPreview } from '../../lib/support-chat-ui';
+import { formatChatTime, formatMessageDay, formatMessageTime, getChatPreview } from '../../lib/support-chat-ui';
 import { useVoiceToText } from '../../lib/use-voice-to-text';
+import SupportAvatar from '../SupportAvatar';
 
 type SupportMessage = {
   id: number;
   author_role: string;
   body: string;
   created_at: string;
-  author: { name: string; username: string } | null;
+  author: { name: string; username: string; photo?: string | null } | null;
 };
 
 type SupportConversation = {
@@ -23,8 +24,12 @@ type SupportConversation = {
   messages_count?: number;
   unread_count?: number;
   messages?: SupportMessage[];
-  tenant?: { name: string; slug: string } | null;
-  creator?: { name: string; username: string } | null;
+  tenant?: {
+    name: string;
+    slug: string;
+    admin_profile?: {shop_logo?: string | null} | null;
+  } | null;
+  creator?: { name: string; username: string; photo?: string | null } | null;
   latest_message?: {
     author_role: string;
     body: string;
@@ -82,6 +87,7 @@ export default function PlatformSupport() {
   const {typingByConversation, handleTyping} = useSupportTypingIndicators('platform_admin');
   const threadRef = useRef<HTMLDivElement>(null);
   const isAtBottomRef = useRef(true);
+  const forceScrollOnNextLoadRef = useRef(false);
   const conversationLoadVersionRef = useRef(0);
 
   const loadConversation = useCallback(async (conversationId: number) => {
@@ -239,10 +245,26 @@ export default function PlatformSupport() {
     setShowScrollToBottom(false);
   }, [selectedId]);
 
-  useEffect(() => {
-    if (isAtBottomRef.current) scrollToBottom('smooth');
-    else setShowScrollToBottom(true);
-  }, [activeConversation?.id, activeConversation?.messages?.length, scrollToBottom]);
+  useLayoutEffect(() => {
+    if (loadingConversation || !activeConversation) return;
+    const thread = threadRef.current;
+    if (!thread) return;
+    const shouldForceScroll = forceScrollOnNextLoadRef.current;
+    forceScrollOnNextLoadRef.current = false;
+    if (!shouldForceScroll && !isAtBottomRef.current) {
+      setShowScrollToBottom(true);
+      return;
+    }
+
+    thread.scrollTop = thread.scrollHeight;
+    isAtBottomRef.current = true;
+    setShowScrollToBottom(false);
+
+    const frame = window.requestAnimationFrame(() => {
+      thread.scrollTop = thread.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeConversation?.id, activeConversation?.messages?.length, loadingConversation]);
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -353,6 +375,7 @@ export default function PlatformSupport() {
                         key={conversation.id}
                         onClick={() => {
                           stopVoiceInput();
+                          forceScrollOnNextLoadRef.current = true;
                           setActiveConversation(null);
                           setLoadingConversation(true);
                           setSelectedId(conversation.id);
@@ -363,7 +386,11 @@ export default function PlatformSupport() {
                         }}
                         className={`support-messenger-item ${selectedId === conversation.id ? 'is-active' : ''} ${unreadCount > 0 ? 'is-unread' : ''}`}
                       >
-                        <span className="support-messenger-avatar is-member">{getChatInitials(tenantName)}</span>
+                        <SupportAvatar
+                          name={tenantName}
+                          photo={conversation.tenant?.admin_profile?.shop_logo}
+                          className="is-member"
+                        />
                         <span className="support-messenger-item-copy">
                           <span className="support-messenger-item-top">
                             <span className="support-messenger-item-title">{tenantName}</span>
@@ -439,9 +466,11 @@ export default function PlatformSupport() {
                     >
                       <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
                     </button>
-                    <span className="support-messenger-avatar is-member">
-                      {getChatInitials(activeConversation.tenant?.name || 'Canteen')}
-                    </span>
+                    <SupportAvatar
+                      name={activeConversation.tenant?.name || 'Canteen'}
+                      photo={activeConversation.tenant?.admin_profile?.shop_logo}
+                      className="is-member"
+                    />
                     <div className="min-w-0">
                       <h2 className="support-messenger-main-title">
                         {activeConversation.tenant?.name || 'Unknown canteen'}
@@ -482,19 +511,18 @@ export default function PlatformSupport() {
                         </Fragment>
                       );
                     })}
-                    {showScrollToBottom && (
-                      <button
-                        type="button"
-                        className="support-messenger-scroll-bottom"
-                        onClick={() => scrollToBottom()}
-                        aria-label="Scroll to latest messages"
-                        title="Scroll to latest messages"
-                      >
-                        <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
-                        Latest messages
-                      </button>
-                    )}
                   </div>
+                  {showScrollToBottom && (
+                    <button
+                      type="button"
+                      className="support-messenger-scroll-bottom"
+                      onClick={() => scrollToBottom()}
+                      aria-label="Scroll to latest messages"
+                      title="Scroll to latest messages"
+                    >
+                      <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" />
+                    </button>
+                  )}
                   {typingByConversation[activeConversation.id] && (
                     <div className="support-chat-typing">Canteen admin is typing…</div>
                   )}
@@ -502,6 +530,7 @@ export default function PlatformSupport() {
                   <form noValidate onSubmit={sendReply} className="support-messenger-composer">
                     <div className="support-messenger-input-wrap">
                       <textarea
+                        autoFocus
                         value={reply}
                         onChange={(event) => {
                           setReply(event.target.value);

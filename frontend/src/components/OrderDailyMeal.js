@@ -36,7 +36,6 @@ class UserList extends React.Component{
             existingOrderIsParcel: false,
             defaultDeliveryCharge: null,
             deliveryConfigError: '',
-            isDisabled : false,
             modalTitle : 'Order Meal',
             btnText : 'Save Order',
             undoBtn : 'd-none',
@@ -53,7 +52,6 @@ class UserList extends React.Component{
          const name = localStorage.getItem('name');
          window.addEventListener('tenant-data-changed', this.handleTenantDataChanged);
          this.setState({user_id : user_id, token_no : token_no, name: name}, () => {
-             this.loadOrdersForDate(this.state.meal_given_date);
              this.loadOrdersByDateRange();
          });
          this.loadDeliveryConfig();
@@ -64,9 +62,8 @@ class UserList extends React.Component{
     }
 
     handleTenantDataChanged=()=>{
-        const {user_id, token_no, meal_given_date} = this.state;
+        const {user_id, token_no} = this.state;
         if (!user_id || !token_no) return;
-        this.loadOrdersForDate(meal_given_date);
         this.loadOrdersByDateRange();
     }
 
@@ -86,19 +83,6 @@ class UserList extends React.Component{
                 });
             });
     }
-
-    loadOrdersForDate=(date)=>{
-         const {user_id, token_no} = this.state;
-         Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date}})
-         .then(response=>{
-          if (this.state.meal_given_date !== date) return;
-             this.setState({isDisabled: response.data.length !== 0});
-         })
-         .catch(error=>{
-          if (this.state.meal_given_date !== date) return;
-          this.setState({isDisabled: false});
-         });
-     }
 
     loadOrdersByDateRange=()=>{
          const {user_id, token_no, from_date, to_date} = this.state;
@@ -136,9 +120,6 @@ class UserList extends React.Component{
             meal_given_date,
             errors: {...this.state.errors, meal_given_date: ''},
             formError: '',
-        }, () => {
-            if (meal_given_date) this.loadOrdersForDate(meal_given_date);
-            else this.setState({isDisabled: false});
         });
     }
 
@@ -249,7 +230,7 @@ class UserList extends React.Component{
                  .then(response=>{
                     if(response.status == 200)
                     {
-                         this.setState({dataTable : [], undoBtn : '', isDisabled : true});
+                         this.setState({dataTable : [], undoBtn : ''});
                          setTimeout(()=>{
                              this.setState({undoBtn : 'd-none'});
                              localStorage.removeItem('deleted_order_id');
@@ -327,7 +308,7 @@ class UserList extends React.Component{
 
     }
  render(){
-    const {lunch, dinner, notes, yes, no, btnText, show, name, token_no, isDisabled, undoBtn, meal_given_date, editID, from_date, to_date, filterError} = this.state;
+    const {lunch, dinner, notes, yes, no, btnText, show, name, token_no, undoBtn, meal_given_date, editID, from_date, to_date, filterError} = this.state;
 
  	const columns = [
             {
@@ -409,7 +390,7 @@ class UserList extends React.Component{
  			 <div className="container-fluid mt-3 animated zoomIn">
                                             <h3 className="text-danger text-center">Place Your Meal Order</h3><br/>
                                            <p className= {undoBtn + " text-center text-success"} > <strong>Your today order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
-                                            <center><button onClick={this.handleOpen} className="btn btn-info" disabled={isDisabled}>Order Meal</button></center>
+                                            <center><button onClick={this.handleOpen} className="btn btn-info">Order Meal</button></center>
                                             <hr className="bg-secondary"/>
                                             <div className="report-date-filters">
                                                 <label>From <input value={from_date} onChange={(event)=>this.handleOrderDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>

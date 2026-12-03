@@ -352,7 +352,7 @@ export default function LoginForm({ role }: { role: LoginRole }) {
               )}
 
               <button className="btn btn-success auth-submit" type="submit" disabled={pending}>
-                {pending ? 'Checking…' : 'Continue'}
+                {pending ? 'Signing in…' : 'Continue'}
               </button>
             </>
           )}
