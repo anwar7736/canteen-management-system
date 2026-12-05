@@ -252,6 +252,76 @@ class ApiAuthTest extends TestCase
             ->assertJsonPath('0.msg_title', 'Meal question');
     }
 
+    public function test_admin_can_remove_only_its_own_notification_inbox_entry(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Notification Inbox Canteen',
+            'slug' => 'notification-inbox-canteen',
+            'status' => 'active',
+        ]);
+        app(TenantContext::class)->set($tenant);
+        $admin = $this->createUser('admin', 'notification-inbox-admin');
+        $otherAdmin = $this->createUser('admin', 'notification-inbox-other-admin');
+        $member = $this->createUser('user', 'notification-inbox-member');
+        $plan = SubscriptionPlan::create([
+            'name' => 'Notification Inbox Plan',
+            'slug' => 'notification-inbox-plan',
+            'price' => 100,
+            'currency' => 'BDT',
+            'interval' => 'monthly',
+            'trial_days' => 0,
+            'active' => true,
+        ]);
+        TenantSubscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
+        $notificationId = DB::table('notifications')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'author_id' => $member->id,
+            'author_name' => $member->name,
+            'msg_title' => 'Meal question',
+            'msg_body' => 'Can I change my order?',
+            'create_date' => '2026-12-05',
+            'create_time' => '12:00:00',
+        ]);
+        foreach ([$admin, $otherAdmin] as $recipient) {
+            DB::table('notification_details')->insert([
+                'tenant_id' => $tenant->id,
+                'notification_id' => $notificationId,
+                'user_id' => $recipient->id,
+                'status' => 'Unread',
+                'create_date' => '2026-12-05',
+                'create_time' => '12:00:00',
+            ]);
+        }
+        $token = $admin->createToken('notification-inbox-admin-test', ['admin'])->plainTextToken;
+
+        $this->withToken($token)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->deleteJson('/api/tenant/notifications/inbox/'.$notificationId)
+            ->assertOk()
+            ->assertJsonPath('deleted', true);
+
+        $this->assertDatabaseMissing('notification_details', [
+            'tenant_id' => $tenant->id,
+            'notification_id' => $notificationId,
+            'user_id' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('notification_details', [
+            'tenant_id' => $tenant->id,
+            'notification_id' => $notificationId,
+            'user_id' => $otherAdmin->id,
+        ]);
+        $this->assertDatabaseHas('notifications', ['id' => $notificationId]);
+
+        $this->withToken($token)
+            ->withHeader('X-Tenant-Slug', $tenant->slug)
+            ->deleteJson('/api/tenant/notifications/inbox/'.$notificationId)
+            ->assertNotFound();
+    }
+
     public function test_admin_email_notifications_are_available_in_the_member_inbox(): void
     {
         $tenant = Tenant::create([

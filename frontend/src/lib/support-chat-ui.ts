@@ -2,6 +2,7 @@ export type SupportMessagePreview = {
   author_role: string;
   body: string;
   created_at: string;
+  deleted_for_everyone_at?: string | null;
 };
 
 export function getChatInitials(name?: string | null): string {
@@ -44,7 +45,11 @@ export function getChatPreview(
   message: SupportMessagePreview | null | undefined,
   currentRole: string
 ): string {
-  if (!message?.body) return 'No messages yet';
+  if (!message) return 'No messages yet';
+  if (message.deleted_for_everyone_at) {
+    return `${message.author_role === currentRole ? 'You: ' : ''}This message was deleted`;
+  }
+  if (!message.body) return 'No messages yet';
 
   return `${message.author_role === currentRole ? 'You: ' : ''}${message.body}`;
 }

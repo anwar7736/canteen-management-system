@@ -346,7 +346,7 @@ class CustomerPage extends Component {
                    
                     </div>
                 </SideBar>
-                <Modal centered scrollable={true} show={this.state.addNewModal} onHide={this.modalClose}>
+                <Modal id="member-form-modal" centered scrollable={true} show={this.state.addNewModal} onHide={this.modalClose}>
                         <Modal.Header>
                             <h5 className="text-danger">{this.state.headerTitle}</h5>
                         </Modal.Header>
@@ -384,14 +384,14 @@ class CustomerPage extends Component {
                                 </Form.Group> 
                                 <Form.Group >
                                     <Form.Label>Role</Form.Label>
-                                     <Select2Field value={role} onChange={(value)=>this.setState({role : value})} ariaLabel="Member role">
+                                     <Select2Field dropdownParent="#member-form-modal .modal-content" value={role} onChange={(value)=>this.setState({role : value})} ariaLabel="Member role">
                                         <option value="user">User</option>
                                         <option value="admin">Admin</option>
                                      </Select2Field>
                                 </Form.Group> 
                                 <Form.Group >
                                     <Form.Label>Status</Form.Label>
-                                    <Select2Field value={status} onChange={(value)=>this.setState({status : value})} ariaLabel="Member status">
+                                    <Select2Field dropdownParent="#member-form-modal .modal-content" value={status} onChange={(value)=>this.setState({status : value})} ariaLabel="Member status">
                                         <option value="active">Active</option>
                                         <option value="inactive">Inactive</option>
                                      </Select2Field>

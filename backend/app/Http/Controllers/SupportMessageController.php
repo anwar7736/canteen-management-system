@@ -12,6 +12,7 @@ use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
 use App\Services\BrowserPushNotificationService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -64,15 +65,18 @@ class SupportMessageController extends Controller
     public function tenantIndex(Request $request)
     {
         $tenantId = app(TenantContext::class)->id();
+        $reader = $request->user();
 
         return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', $tenantId)
-            ->where('conversation_type', 'platform'), $request->user())
+            ->where('conversation_type', 'platform'), $reader)
             ->with([
                 'creator:id,name,username,photo',
-                'latestMessage',
+                'latestMessage' => fn ($query) => $this->excludeDeletedForUser($query, $reader),
             ])
-            ->withCount('messages')
+            ->withCount([
+                'messages as messages_count' => fn ($query) => $this->excludeDeletedForUser($query, $reader),
+            ])
             ->orderByDesc('updated_at')
             ->paginate(20);
     }
@@ -105,17 +109,17 @@ class SupportMessageController extends Controller
         $this->broadcastMessage($conversation, $message);
         $this->notifySupportRecipients($conversation, $admin, $validated['body']);
 
-        return response()->json($this->loadConversation($conversation, false), 201);
+        return response()->json($this->loadConversation($conversation, false, $admin), 201);
     }
 
-    public function tenantShow(int $conversationId)
+    public function tenantShow(Request $request, int $conversationId)
     {
         $conversation = SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'platform')
             ->findOrFail($conversationId);
 
-        return $this->loadConversation($conversation, false);
+        return $this->loadConversation($conversation, false, $request->user());
     }
 
     public function tenantMarkRead(Request $request, int $conversationId)
@@ -141,30 +145,54 @@ class SupportMessageController extends Controller
         return $this->addReply($conversation, $request->user(), $validated['body']);
     }
 
+    public function tenantUpdateMessage(Request $request, int $conversationId, int $messageId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'platform')
+            ->findOrFail($conversationId);
+
+        return $this->updateOwnMessage($conversation, $request, $messageId);
+    }
+
+    public function tenantDeleteMessages(Request $request, int $conversationId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'platform')
+            ->findOrFail($conversationId);
+
+        return $this->deleteMessages($conversation, $request);
+    }
+
     public function platformIndex(Request $request)
     {
+        $reader = $request->user();
+
         return $this->withUnreadCount(SupportConversation::query()
-            ->where('conversation_type', 'platform'), $request->user())
+            ->where('conversation_type', 'platform'), $reader)
             ->with([
                 'tenant:id,name,slug',
                 'tenant.adminProfile:id,tenant_id,shop_logo',
                 'creator' => fn ($query) => $query
                     ->withoutGlobalScope(TenantScope::class)
                     ->select('id', 'name', 'username', 'photo'),
-                'latestMessage',
+                'latestMessage' => fn ($query) => $this->excludeDeletedForUser($query, $reader),
             ])
-            ->withCount('messages')
+            ->withCount([
+                'messages as messages_count' => fn ($query) => $this->excludeDeletedForUser($query, $reader),
+            ])
             ->orderByDesc('updated_at')
             ->paginate(25);
     }
 
-    public function platformShow(int $conversationId)
+    public function platformShow(Request $request, int $conversationId)
     {
         $conversation = SupportConversation::query()
             ->where('conversation_type', 'platform')
             ->findOrFail($conversationId);
 
-        return $this->loadConversation($conversation, true);
+        return $this->loadConversation($conversation, true, $request->user());
     }
 
     public function platformMarkRead(Request $request, int $conversationId)
@@ -188,14 +216,36 @@ class SupportMessageController extends Controller
         return $this->addReply($conversation, $request->user(), $validated['body']);
     }
 
+    public function platformUpdateMessage(Request $request, int $conversationId, int $messageId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('conversation_type', 'platform')
+            ->findOrFail($conversationId);
+
+        return $this->updateOwnMessage($conversation, $request, $messageId);
+    }
+
+    public function platformDeleteMessages(Request $request, int $conversationId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('conversation_type', 'platform')
+            ->findOrFail($conversationId);
+
+        return $this->deleteMessages($conversation, $request);
+    }
+
     public function memberIndex(Request $request)
     {
+        $reader = $request->user();
+
         return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'member')
-            ->where('created_by_id', $request->user()->getKey()), $request->user())
-            ->with('latestMessage')
-            ->withCount('messages')
+            ->where('created_by_id', $reader->getKey()), $reader)
+            ->with(['latestMessage' => fn ($query) => $this->excludeDeletedForUser($query, $reader)])
+            ->withCount([
+                'messages as messages_count' => fn ($query) => $this->excludeDeletedForUser($query, $reader),
+            ])
             ->orderByDesc('updated_at')
             ->paginate(20);
     }
@@ -229,7 +279,7 @@ class SupportMessageController extends Controller
         $this->broadcastMessage($conversation, $message);
         $this->notifySupportRecipients($conversation, $member, $validated['body']);
 
-        return response()->json($this->loadConversation($conversation, false), 201);
+        return response()->json($this->loadConversation($conversation, false, $member), 201);
     }
 
     public function memberShow(Request $request, int $conversationId)
@@ -240,7 +290,7 @@ class SupportMessageController extends Controller
             ->where('created_by_id', $request->user()->getKey())
             ->findOrFail($conversationId);
 
-        return $this->loadConversation($conversation, false);
+        return $this->loadConversation($conversation, false, $request->user());
     }
 
     public function memberMarkRead(Request $request, int $conversationId)
@@ -268,26 +318,52 @@ class SupportMessageController extends Controller
         return $this->addReply($conversation, $request->user(), $validated['body']);
     }
 
+    public function memberUpdateMessage(Request $request, int $conversationId, int $messageId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'member')
+            ->where('created_by_id', $request->user()->getKey())
+            ->findOrFail($conversationId);
+
+        return $this->updateOwnMessage($conversation, $request, $messageId);
+    }
+
+    public function memberDeleteMessages(Request $request, int $conversationId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'member')
+            ->where('created_by_id', $request->user()->getKey())
+            ->findOrFail($conversationId);
+
+        return $this->deleteMessages($conversation, $request);
+    }
+
     public function memberAdminIndex(Request $request)
     {
+        $reader = $request->user();
+
         return $this->withUnreadCount(SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
-            ->where('conversation_type', 'member'), $request->user())
+            ->where('conversation_type', 'member'), $reader)
             ->with(['creator:id,name,username,photo'])
-            ->with('latestMessage')
-            ->withCount('messages')
+            ->with(['latestMessage' => fn ($query) => $this->excludeDeletedForUser($query, $reader)])
+            ->withCount([
+                'messages as messages_count' => fn ($query) => $this->excludeDeletedForUser($query, $reader),
+            ])
             ->orderByDesc('updated_at')
             ->paginate(20);
     }
 
-    public function memberAdminShow(int $conversationId)
+    public function memberAdminShow(Request $request, int $conversationId)
     {
         $conversation = SupportConversation::query()
             ->where('tenant_id', app(TenantContext::class)->id())
             ->where('conversation_type', 'member')
             ->findOrFail($conversationId);
 
-        return $this->loadConversation($conversation, false);
+        return $this->loadConversation($conversation, false, $request->user());
     }
 
     public function memberAdminMarkRead(Request $request, int $conversationId)
@@ -311,6 +387,26 @@ class SupportMessageController extends Controller
             ->findOrFail($conversationId);
 
         return $this->addReply($conversation, $request->user(), $validated['body']);
+    }
+
+    public function memberAdminUpdateMessage(Request $request, int $conversationId, int $messageId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'member')
+            ->findOrFail($conversationId);
+
+        return $this->updateOwnMessage($conversation, $request, $messageId);
+    }
+
+    public function memberAdminDeleteMessages(Request $request, int $conversationId): array
+    {
+        $conversation = SupportConversation::query()
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->where('conversation_type', 'member')
+            ->findOrFail($conversationId);
+
+        return $this->deleteMessages($conversation, $request);
     }
 
     public function memberTyping(Request $request, int $conversationId)
@@ -389,7 +485,93 @@ class SupportMessageController extends Controller
         $this->broadcastMessage($conversation, $message);
         $this->notifySupportRecipients($conversation, $author, $body);
 
-        return $this->loadConversation($conversation, $author->role === 'platform_admin');
+        return $this->loadConversation($conversation, $author->role === 'platform_admin', $author);
+    }
+
+    private function updateOwnMessage(
+        SupportConversation $conversation,
+        Request $request,
+        int $messageId
+    ): array {
+        $validated = $request->validate([
+            'body' => [
+                'required',
+                'string',
+                'max:20000',
+                function ($attribute, $value, $fail) {
+                    if (trim($value) === '') {
+                        $fail('Write a message before saving.');
+                    }
+                },
+            ],
+        ]);
+        $author = $request->user();
+        $message = DB::transaction(function () use ($conversation, $author, $messageId, $validated) {
+            $message = $conversation->messages()
+                ->where('author_id', $author->getKey())
+                ->whereNull('deleted_for_everyone_at')
+                ->findOrFail($messageId);
+            $message->update(['body' => $validated['body']]);
+            $conversation->touch();
+
+            return $message;
+        });
+
+        $this->broadcastMessage($conversation, $message);
+
+        return $this->loadConversation($conversation, $author->role === 'platform_admin', $author);
+    }
+
+    private function deleteMessages(SupportConversation $conversation, Request $request): array
+    {
+        $validated = $request->validate([
+            'message_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'message_ids.*' => ['required', 'integer', 'distinct'],
+            'delete_for' => ['required', 'in:me,everyone'],
+        ]);
+        $reader = $request->user();
+        $messages = $conversation->messages()
+            ->whereIn('id', $validated['message_ids'])
+            ->get();
+        abort_if($messages->count() !== count($validated['message_ids']), 404);
+
+        if ($validated['delete_for'] === 'me') {
+            $now = now();
+            DB::table('support_message_user_deletions')->insertOrIgnore(
+                $messages->map(fn (SupportMessage $message) => [
+                    'support_message_id' => $message->getKey(),
+                    'user_id' => $reader->getKey(),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])->all()
+            );
+        } else {
+            DB::transaction(function () use ($conversation, $messages) {
+                foreach ($messages as $message) {
+                    $message->update([
+                        'body' => '',
+                        'deleted_for_everyone_at' => now(),
+                    ]);
+                }
+                $conversation->touch();
+            });
+
+            foreach ($messages as $message) {
+                $this->broadcastMessage($conversation, $message);
+            }
+        }
+
+        return $this->loadConversation($conversation, $reader->role === 'platform_admin', $reader);
+    }
+
+    private function excludeDeletedForUser(Builder|Relation $query, User $reader): void
+    {
+        $query->whereNotExists(function ($deletions) use ($reader) {
+            $deletions->selectRaw('1')
+                ->from('support_message_user_deletions')
+                ->whereColumn('support_message_user_deletions.support_message_id', 'support_messages.id')
+                ->where('support_message_user_deletions.user_id', $reader->getKey());
+        });
     }
 
     private function broadcastMessage(SupportConversation $conversation, SupportMessage $message): void
@@ -447,13 +629,22 @@ class SupportMessageController extends Controller
         ]);
     }
 
-    private function loadConversation(SupportConversation $conversation, bool $includeTenant): array
+    private function loadConversation(
+        SupportConversation $conversation,
+        bool $includeTenant,
+        ?User $reader = null
+    ): array
     {
         $conversation->load([
             'creator' => fn ($query) => $query
                 ->withoutGlobalScope(TenantScope::class)
                 ->select('id', 'name', 'username', 'photo'),
-            'messages' => fn ($query) => $query->orderBy('id'),
+            'messages' => function ($query) use ($reader) {
+                $query->orderBy('id');
+                if ($reader !== null) {
+                    $this->excludeDeletedForUser($query, $reader);
+                }
+            },
             'messages.author' => fn ($query) => $query
                 ->withoutGlobalScope(TenantScope::class)
                 ->select('id', 'name', 'username', 'role', 'photo'),
@@ -492,6 +683,13 @@ class SupportMessageController extends Controller
         return $query->withCount([
             'messages as unread_count' => function (Builder $messages) use ($reader) {
                 $messages
+                    ->whereNull('support_messages.deleted_for_everyone_at')
+                    ->whereNotExists(function ($query) use ($reader) {
+                        $query->selectRaw('1')
+                            ->from('support_message_user_deletions')
+                            ->whereColumn('support_message_user_deletions.support_message_id', 'support_messages.id')
+                            ->where('support_message_user_deletions.user_id', $reader->getKey());
+                    })
                     ->where(function (Builder $query) use ($reader) {
                         $query->where('support_messages.author_id', '<>', $reader->getKey())
                             ->orWhereNull('support_messages.author_id');

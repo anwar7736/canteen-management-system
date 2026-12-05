@@ -30,6 +30,7 @@ class API {
 	static PlatformAssistantMessage = this.baseURL + "platform/assistant/message";
 	static PlatformNotifications = this.baseURL + "platform/notifications";
 	static PlatformNotificationRead = this.baseURL + "platform/notifications/";
+	static PlatformSentNotifications = this.baseURL + "platform/notifications/sent";
 	static PlatformAssistantNoticeTenants = this.baseURL + "platform/assistant/notice-tenants";
 	static PlatformAssistantStatusTenants = this.baseURL + "platform/assistant/status-tenants";
 	static PlatformAssistantNoticeDraft = this.baseURL + "platform/assistant/notices/drafts";
@@ -48,6 +49,8 @@ class API {
 	static SetUnreadStatus  = this.baseURL + "SetUnreadStatus";
 	static GetAdminNotification  = this.baseURL + "GetAdminNotificationByUser";
 	static GetSelfNotification  = this.baseURL + "GetSelfCreatedNotification";
+	static EditOwnNotification = this.baseURL + "user/notifications/";
+	static DeleteOwnNotification = this.baseURL + "user/notifications/";
 	static SetReadStatus  = this.baseURL + "SetReadStatus";
 	static GetNotificationDetail = this.baseURL + "GetNotificationDetail/";
 	static OrderDailyMeal  = this.baseURL + "OrderDailyMeal";

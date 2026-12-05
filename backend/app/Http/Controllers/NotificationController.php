@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use App\Tenancy\TenantContext;
 use App\Services\BrowserPushNotificationService;
 use App\Services\NotificationDeliveryService;
+use App\Support\RichTextContent;
 
 class NotificationController extends Controller
 {
@@ -25,6 +26,7 @@ class NotificationController extends Controller
         $receivers = $validated['receivers'];
         $msg_title = $validated['msg_title'];
         $msg_body = $validated['msg_body'];
+        $this->ensureMessageBodyHasContent($msg_body);
 
         if($receivers === 'ForAllUser')
         {
@@ -65,6 +67,7 @@ class NotificationController extends Controller
             'msg_title' => ['required', 'string', 'max:255'],
             'msg_body' => ['required', 'string', 'max:20000'],
         ]);
+        $this->ensureMessageBodyHasContent($validated['msg_body']);
         $author = $req->user();
         $createdAt = now('Asia/Dhaka');
         $tenantId = app(TenantContext::class)->id();
@@ -134,6 +137,7 @@ class NotificationController extends Controller
             'to_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:from_date'],
         ]);
         $notifications = Notify::where('author_id', $req->user()->getKey())
+            ->where('tenant_id', app(TenantContext::class)->id())
             ->whereBetween('create_date', [$validated['from_date'], $validated['to_date']])
             ->orderByDesc('id')
             ->get();
@@ -142,40 +146,50 @@ class NotificationController extends Controller
 
     function EditNotification(Request $req)
     {
-        $notify_id = $req->notify_id;
         $validated = $req->validate([
-            'notify_id' => ['required', 'integer', 'exists:notifications,id'],
+            'notify_id' => ['required', 'integer'],
             'msg_title' => ['required', 'string', 'max:255'],
             'msg_body' => ['required', 'string', 'max:20000'],
         ]);
-        
-        $notification = Notify::findOrFail($validated['notify_id']);
+        $this->ensureMessageBodyHasContent($validated['msg_body']);
+
+        $notification = $this->senderNotificationQuery($req, $validated['notify_id'])->firstOrFail();
         $notification->msg_title = $validated['msg_title'];
         $notification->msg_body = $validated['msg_body'];
         $notification->save();
-        return $notification ? 1 : 0;
 
-
+        return 1;
     }
 
-    function DeleteNotification(Request $req)
+    function DeleteNotification(Request $req, int $notify_id)
     {
-        $validated = $req->validate([
-            'notify_id' => ['required', 'integer', 'exists:notifications,id'],
-        ]);
+        return DB::transaction(function () use ($req, $notify_id) {
+            $notification = $this->senderNotificationQuery($req, $notify_id)->firstOrFail();
+            NotificationDetail::where('notification_id', $notification->getKey())
+                ->where('tenant_id', $notification->tenant_id)
+                ->delete();
 
-        return DB::transaction(function () use ($validated) {
-            NotificationDetail::where('notification_id', $validated['notify_id'])->delete();
-
-            return Notify::whereKey($validated['notify_id'])->delete() ? 1 : 0;
+            return $notification->delete() ? 1 : 0;
         });
     }
 
-    function GetNotification(Request $req)
+    public function deleteAdminInboxNotification(Request $request, int $notificationId): array
     {
-        $notify_id = $req->notify_id;
-        $notification = Notify::where('id', $notify_id)->get();
-        return $notification;
+        $deleted = NotificationDetail::query()
+            ->where('notification_id', $notificationId)
+            ->where('user_id', $request->user()->getKey())
+            ->delete();
+
+        abort_if($deleted === 0, 404);
+
+        return ['deleted' => true];
+    }
+
+    function GetNotification(Request $req, int $notify_id)
+    {
+        $notification = $this->senderNotificationQuery($req, $notify_id)->firstOrFail();
+
+        return collect([$notification]);
     }
 
     public function GetNotificationDetail(Request $request, int $notificationId): array
@@ -206,13 +220,14 @@ class NotificationController extends Controller
 
     function GetSelfCreatedNotification(Request $req)
     {
-        $user_id = $req->user_id;
         $tenantId = app(TenantContext::class)->id();
         $data = DB::table('notifications')
-                ->join('notification_details', 'notifications.id', 'notification_details.notification_id')
-                ->where('notifications.author_id', $user_id)
+                ->leftJoin('notification_details', function ($join) use ($tenantId) {
+                    $join->on('notifications.id', '=', 'notification_details.notification_id')
+                        ->where('notification_details.tenant_id', '=', $tenantId);
+                })
+                ->where('notifications.author_id', $req->user()->getKey())
                 ->where('notifications.tenant_id', $tenantId)
-                ->where('notification_details.tenant_id', $tenantId)
                 ->select('notifications.*', 'notifications.id as notification_id', 'notification_details.status')
                 ->orderBy('notifications.id', 'desc')
                 ->get();
@@ -255,5 +270,61 @@ class NotificationController extends Controller
         $notification_id = $req->notification_id;
         $unreadStatus =  NotificationDetail::where(['user_id'=>$user_id, 'notification_id'=>$notification_id])->update(['status' => 'Read']);
         return $unreadStatus;
+    }
+
+    public function editOwnNotification(Request $request, int $notificationId): int
+    {
+        abort_unless($request->user()->role === 'user', 403);
+        $validated = $request->validate([
+            'msg_title' => ['required', 'string', 'max:255'],
+            'msg_body' => ['required', 'string', 'max:20000'],
+        ]);
+        $this->ensureMessageBodyHasContent($validated['msg_body']);
+
+        $notification = Notify::query()
+            ->whereKey($notificationId)
+            ->where('author_id', $request->user()->getKey())
+            ->where('tenant_id', app(TenantContext::class)->id())
+            ->firstOrFail();
+
+        $notification->msg_title = $validated['msg_title'];
+        $notification->msg_body = $validated['msg_body'];
+        $notification->save();
+
+        return 1;
+    }
+
+    public function deleteOwnNotification(Request $request, int $notificationId): int
+    {
+        abort_unless($request->user()->role === 'user', 403);
+        return DB::transaction(function () use ($request, $notificationId) {
+            $notification = Notify::query()
+                ->whereKey($notificationId)
+                ->where('author_id', $request->user()->getKey())
+                ->where('tenant_id', app(TenantContext::class)->id())
+                ->firstOrFail();
+
+            NotificationDetail::query()
+                ->where('notification_id', $notification->getKey())
+                ->where('tenant_id', $notification->tenant_id)
+                ->delete();
+
+            return $notification->delete() ? 1 : 0;
+        });
+    }
+
+    private function senderNotificationQuery(Request $request, int $notificationId)
+    {
+        return Notify::query()
+            ->whereKey($notificationId)
+            ->where('author_id', $request->user()->getKey())
+            ->where('tenant_id', app(TenantContext::class)->id());
+    }
+
+    private function ensureMessageBodyHasContent(string $body): void
+    {
+        if (!RichTextContent::hasContent($body)) {
+            throw ValidationException::withMessages(['msg_body' => ['Enter your message.']]);
+        }
     }
 }

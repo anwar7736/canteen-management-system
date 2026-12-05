@@ -70,6 +70,9 @@ Route::middleware('throttle:10,1')->prefix('member/register')->group(function ()
 
 Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->group(function () {
     Route::get('/notifications', [PlatformAdminNotificationController::class, 'index']);
+    Route::get('/notifications/sent', [PlatformAdminNotificationController::class, 'sent']);
+    Route::patch('/notifications/sent/{groupId}', [PlatformAdminNotificationController::class, 'updateSent']);
+    Route::delete('/notifications/sent/{groupId}', [PlatformAdminNotificationController::class, 'deleteSent']);
     Route::post('/notifications/{notificationId}/read', [PlatformAdminNotificationController::class, 'markRead'])
         ->middleware('throttle:30,1');
     Route::post('/assistant/message', [PlatformAdminAssistantController::class, 'message'])
@@ -118,12 +121,15 @@ Route::middleware(['auth:sanctum', 'role:platform_admin'])->prefix('platform')->
         Route::post('/support/conversations/{conversationId}/read', [SupportMessageController::class, 'platformMarkRead'])
             ->middleware('throttle:60,1');
         Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'platformReply']);
+        Route::patch('/support/conversations/{conversationId}/messages/{messageId}', [SupportMessageController::class, 'platformUpdateMessage']);
+        Route::delete('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'platformDeleteMessages']);
         Route::post('/support/conversations/{conversationId}/typing', [SupportMessageController::class, 'platformTyping'])
             ->middleware('throttle:60,1');
     });
     Route::get('/plans', [PlatformAdminController::class, 'plans']);
     Route::post('/plans', [PlatformAdminController::class, 'savePlan']);
     Route::put('/plans/{plan}', [PlatformAdminController::class, 'savePlan']);
+    Route::delete('/plans/{plan}', [PlatformAdminController::class, 'deletePlan']);
 });
 Route::middleware('auth:sanctum')->post('/impersonations/{impersonation}/end', [PlatformAdminController::class, 'endImpersonation']);
 
@@ -211,6 +217,11 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'owned.api'])->group(functio
     Route::get('/SetReadStatus/{user_id}/{notification_id}', [NotificationController::class, 'SetReadStatus']);
 });
 
+Route::middleware(['auth:sanctum', 'tenant.member', 'role:user', 'owned.api'])->group(function () {
+    Route::patch('/user/notifications/{notificationId}', [NotificationController::class, 'editOwnNotification']);
+    Route::delete('/user/notifications/{notificationId}', [NotificationController::class, 'deleteOwnNotification']);
+});
+
 // one list: a second ->middleware() call would replace the first and leave these routes without a signed-in user
 Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:user', 'owned.api', ApplyPlatformBroadcastSettings::class])
     ->prefix('user/support/conversations')
@@ -222,6 +233,8 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:u
             ->middleware('throttle:60,1');
         Route::post('/{conversationId}/messages', [SupportMessageController::class, 'memberReply'])
             ->middleware('throttle:30,1');
+        Route::patch('/{conversationId}/messages/{messageId}', [SupportMessageController::class, 'memberUpdateMessage']);
+        Route::delete('/{conversationId}/messages', [SupportMessageController::class, 'memberDeleteMessages']);
         Route::post('/{conversationId}/typing', [SupportMessageController::class, 'memberTyping'])
             ->middleware('throttle:60,1');
     });
@@ -241,6 +254,8 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
         Route::post('/support/conversations/{conversationId}/read', [SupportMessageController::class, 'tenantMarkRead'])
             ->middleware('throttle:60,1');
         Route::post('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'tenantReply']);
+        Route::patch('/support/conversations/{conversationId}/messages/{messageId}', [SupportMessageController::class, 'tenantUpdateMessage']);
+        Route::delete('/support/conversations/{conversationId}/messages', [SupportMessageController::class, 'tenantDeleteMessages']);
         Route::post('/support/conversations/{conversationId}/typing', [SupportMessageController::class, 'tenantTyping'])
             ->middleware('throttle:60,1');
         Route::get('/member-conversations', [SupportMessageController::class, 'memberAdminIndex']);
@@ -249,6 +264,8 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'role:admin'])->prefix('tena
             ->middleware('throttle:60,1');
         Route::post('/member-conversations/{conversationId}/messages', [SupportMessageController::class, 'memberAdminReply'])
             ->middleware('throttle:30,1');
+        Route::patch('/member-conversations/{conversationId}/messages/{messageId}', [SupportMessageController::class, 'memberAdminUpdateMessage']);
+        Route::delete('/member-conversations/{conversationId}/messages', [SupportMessageController::class, 'memberAdminDeleteMessages']);
         Route::post('/member-conversations/{conversationId}/typing', [SupportMessageController::class, 'memberAdminTyping'])
             ->middleware('throttle:60,1');
     });
@@ -341,8 +358,10 @@ Route::middleware(['auth:sanctum', 'tenant.member', 'tenant.subscribed', 'role:a
 
     Route::post('/SendEmailNotification', [NotificationController::class, 'SendEmailNotification'])->middleware('throttle:10,1');
     Route::get('/GetAllNotificationForAdmin/{author_id}', [NotificationController::class, 'GetAllNotificationForAdmin']);
+    Route::delete('/tenant/notifications/inbox/{notificationId}', [NotificationController::class, 'deleteAdminInboxNotification']);
     Route::post('/EditNotification', [NotificationController::class, 'EditNotification']);
     Route::get('/DeleteNotification/{notify_id}', [NotificationController::class, 'DeleteNotification']);
+    Route::delete('/DeleteNotification/{notify_id}', [NotificationController::class, 'DeleteNotification']);
     Route::get('/GetNotification/{notify_id}', [NotificationController::class, 'GetNotification']);
 });
 

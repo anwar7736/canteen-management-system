@@ -12,6 +12,7 @@ class SupportMessage extends Model
         'author_id',
         'author_role',
         'body',
+        'deleted_for_everyone_at',
     ];
 
     public function author(): BelongsTo

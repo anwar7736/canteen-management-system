@@ -140,7 +140,7 @@ class SendNotification extends React.Component{
 		const {receivers, msg_title, email_body, customChecked} = this.state;
 		const errors = {};
 		if (!msg_title.trim()) errors.msg_title = 'Enter a message title.';
-		if (!email_body.trim()) errors.email_body = 'Enter your message.';
+		if (!hasRichTextContent(email_body)) errors.email_body = 'Enter your message.';
 		if (customChecked && !receivers.trim()) errors.receivers = 'Enter at least one recipient email.';
 		else if (customChecked && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receivers)) errors.receivers = 'Enter a valid email address.';
 		this.setState({errors, formError: ''});
@@ -255,7 +255,7 @@ editIconOnClick=(id)=>{
 }
 
 deleteIconOnClick=(id)=>{
-	Axios.get(API.DeleteNotification + id)
+	Axios.delete(API.DeleteNotification + id)
 	.then(res=>{
 		if(res.status == 200 && res.data == 1)
 			{
@@ -454,8 +454,7 @@ EditNotification=()=>{
 			      </div>
 			      <div className="form-group">
 			        <label htmlFor="email-body">Message Body :</label>
-			        <textarea rows="5" className={`form-control ${this.state.errors.email_body ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.email_body)} value={this.state.email_body} onChange={(e)=>this.setState({email_body:e.target.value, errors: {...this.state.errors, email_body: ''}, formError: ''})} id="email-body">
-			        </textarea>
+			        <RichTextEditor id="email-body" value={this.state.email_body} invalid={Boolean(this.state.errors.email_body)} onChange={(value)=>this.setState({email_body:value, errors: {...this.state.errors, email_body: ''}, formError: ''})}/>
 					{this.state.errors.email_body && <p className="field-error" role="alert">{this.state.errors.email_body}</p>}
 			      </div>
 				  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
@@ -507,7 +506,7 @@ EditNotification=()=>{
                     </Modal.Header>
                     <Modal.Body>
                         <label className="form-label"><b>Author Name</b></label>
-                        <input value={author_name} aria-invalid={Boolean(this.state.errors.author_name)} onChange={(e)=>this.setState({author_name:e.target.value, errors: {...this.state.errors, author_name: ''}, formError: ''})} className={`form-control form-control-sm ${this.state.errors.author_name ? 'is-invalid' : ''}`} type="text"/>
+                        <input value={author_name} disabled className="form-control form-control-sm" type="text"/>
 						{this.state.errors.author_name && <p className="field-error" role="alert">{this.state.errors.author_name}</p>}
                         <label className="form-label"><b>Message Title</b></label>
                         <textarea value={msg_title} aria-invalid={Boolean(this.state.errors.msg_title)} onChange={(e)=>this.setState({msg_title:e.target.value, errors: {...this.state.errors, msg_title: ''}, formError: ''})} className={`form-control form-control-sm ${this.state.errors.msg_title ? 'is-invalid' : ''}`} type="text"/>

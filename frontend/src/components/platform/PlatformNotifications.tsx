@@ -2,7 +2,22 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { Button, Modal } from 'react-bootstrap';
+import dynamic from 'next/dynamic';
 import API from '../../api/API';
+import sanitizeRichText from '../../utils/sanitizeRichText';
+
+const RichTextEditor = dynamic(() => import('../RichTextEditor'), {
+  ssr: false,
+  loading: () => (
+    <div className="min-h-[120px] rounded-lg border border-slate-700 p-3 text-sm text-slate-400">
+      Loading editor…
+    </div>
+  ),
+});
+
+function hasRichTextContent(value: string): boolean {
+  return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim().length > 0;
+}
 
 type PlatformNotification = {
   id: number;
@@ -37,6 +52,22 @@ type NotificationPage = {
   total: number;
 };
 
+type SentNotice = {
+  group_id: string;
+  msg_title: string;
+  msg_body: string;
+  tenant_count: number;
+  recipient_count: number;
+  created_at: string;
+};
+
+type SentNoticePage = {
+  data: SentNotice[];
+  current_page: number;
+  last_page: number;
+  total: number;
+};
+
 function isNotificationPage(value: unknown): value is NotificationPage {
   if (!value || typeof value !== 'object') return false;
   const page = value as Record<string, unknown>;
@@ -45,6 +76,32 @@ function isNotificationPage(value: unknown): value is NotificationPage {
     && typeof page.current_page === 'number'
     && typeof page.last_page === 'number'
     && typeof page.total === 'number';
+}
+
+function isSentNoticePage(value: unknown): value is SentNoticePage {
+  if (!value || typeof value !== 'object') return false;
+  const page = value as Record<string, unknown>;
+
+  return Array.isArray(page.data)
+    && typeof page.current_page === 'number'
+    && typeof page.last_page === 'number'
+    && typeof page.total === 'number'
+    && page.data.every((notice) => (
+      Boolean(notice)
+      && typeof notice === 'object'
+      && 'group_id' in notice
+      && typeof notice.group_id === 'string'
+      && 'msg_title' in notice
+      && typeof notice.msg_title === 'string'
+      && 'msg_body' in notice
+      && typeof notice.msg_body === 'string'
+      && 'tenant_count' in notice
+      && Number.isInteger(notice.tenant_count)
+      && 'recipient_count' in notice
+      && Number.isInteger(notice.recipient_count)
+      && 'created_at' in notice
+      && typeof notice.created_at === 'string'
+    ));
 }
 
 function isNoticeDraftPreview(value: unknown): value is NoticeDraftPreview {
@@ -90,6 +147,21 @@ export default function PlatformNotifications() {
   const [noticeDraft, setNoticeDraft] = useState<NoticeDraftPreview | null>(null);
   const [noticeBusy, setNoticeBusy] = useState(false);
   const [noticeError, setNoticeError] = useState('');
+  const [sentNotices, setSentNotices] = useState<SentNoticePage>({
+    data: [],
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+  });
+  const [sentPage, setSentPage] = useState(1);
+  const [sentRefreshKey, setSentRefreshKey] = useState(0);
+  const [sentLoading, setSentLoading] = useState(true);
+  const [sentError, setSentError] = useState('');
+  const [editingNotice, setEditingNotice] = useState<SentNotice | null>(null);
+  const [editingNoticeTitle, setEditingNoticeTitle] = useState('');
+  const [editingNoticeBody, setEditingNoticeBody] = useState('');
+  const [editingNoticeErrors, setEditingNoticeErrors] = useState<{title?: string; body?: string}>({});
+  const [editingNoticeBusy, setEditingNoticeBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -127,6 +199,41 @@ export default function PlatformNotifications() {
       active = false;
     };
   }, [page]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadSentNotices() {
+      setSentLoading(true);
+      setSentError('');
+      try {
+        const response = await fetch(`${API.PlatformSentNotifications}?page=${sentPage}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          const message = result && typeof result === 'object' && 'message' in result
+            ? String(result.message)
+            : 'Could not load sent notices.';
+          throw new Error(message);
+        }
+        if (!isSentNoticePage(result)) {
+          throw new Error('The sent-notice response was invalid.');
+        }
+        if (active) setSentNotices(result);
+      } catch (reason) {
+        if (active) setSentError(reason instanceof Error ? reason.message : 'Could not load sent notices.');
+      } finally {
+        if (active) setSentLoading(false);
+      }
+    }
+
+    void loadSentNotices();
+    return () => {
+      active = false;
+    };
+  }, [sentPage, sentRefreshKey]);
 
   async function markAsRead(notificationId: number) {
     if (updatingId !== null) return;
@@ -169,6 +276,77 @@ export default function PlatformNotifications() {
     setShowNoticeModal(true);
   }
 
+  function openEditNotice(notice: SentNotice) {
+    setEditingNotice(notice);
+    setEditingNoticeTitle(notice.msg_title);
+    setEditingNoticeBody(notice.msg_body);
+    setEditingNoticeErrors({});
+    setSentError('');
+  }
+
+  async function saveEditedNotice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingNotice || editingNoticeBusy) return;
+
+    const nextErrors: {title?: string; body?: string} = {};
+    if (!editingNoticeTitle.trim()) nextErrors.title = 'Enter a message title.';
+    if (!hasRichTextContent(editingNoticeBody)) nextErrors.body = 'Enter your message.';
+    setEditingNoticeErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setEditingNoticeBusy(true);
+    setSentError('');
+    try {
+      const response = await fetch(`${API.PlatformSentNotifications}/${encodeURIComponent(editingNotice.group_id)}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          msg_title: editingNoticeTitle.trim(),
+          msg_body: editingNoticeBody,
+        }),
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message = result && typeof result === 'object' && 'message' in result
+          ? String(result.message)
+          : 'Could not update this notice.';
+        throw new Error(message);
+      }
+      setEditingNotice(null);
+      setSuccess('Sent notice updated for all recipient tenants.');
+      setSentRefreshKey((current) => current + 1);
+    } catch (reason) {
+      setSentError(reason instanceof Error ? reason.message : 'Could not update this notice.');
+    } finally {
+      setEditingNoticeBusy(false);
+    }
+  }
+
+  async function deleteSentNotice(notice: SentNotice) {
+    if (!window.confirm('Delete this sent notice from all recipient tenants? This action cannot be undone.')) return;
+
+    setSentError('');
+    try {
+      const response = await fetch(`${API.PlatformSentNotifications}/${encodeURIComponent(notice.group_id)}`, {
+        method: 'DELETE',
+        headers: {Accept: 'application/json'},
+        credentials: 'same-origin',
+      });
+      if (!response.ok) {
+        const result: unknown = await response.json();
+        const message = result && typeof result === 'object' && 'message' in result
+          ? String(result.message)
+          : 'Could not delete this notice.';
+        throw new Error(message);
+      }
+      setSuccess('Sent notice deleted from all recipient tenants.');
+      setSentRefreshKey((current) => current + 1);
+    } catch (reason) {
+      setSentError(reason instanceof Error ? reason.message : 'Could not delete this notice.');
+    }
+  }
+
   function closeNoticeModal() {
     if (noticeBusy) return;
     setShowNoticeModal(false);
@@ -183,7 +361,7 @@ export default function PlatformNotifications() {
     event.preventDefault();
     const nextErrors: {title?: string; body?: string} = {};
     if (!noticeTitle.trim()) nextErrors.title = 'Enter a message title.';
-    if (!noticeBody.trim()) nextErrors.body = 'Enter a message.';
+    if (!hasRichTextContent(noticeBody)) nextErrors.body = 'Enter a message.';
     setNoticeErrors(nextErrors);
     setNoticeError('');
     if (Object.keys(nextErrors).length > 0) return;
@@ -256,6 +434,7 @@ export default function PlatformNotifications() {
       setNoticeBody('');
       setNoticeErrors({});
       setNoticeDraft(null);
+      setSentRefreshKey((current) => current + 1);
     } catch (reason) {
       setNoticeError(reason instanceof Error ? reason.message : 'Could not send this notice.');
     } finally {
@@ -327,7 +506,10 @@ export default function PlatformNotifications() {
                     </button>
                   )}
                 </div>
-                <p className="mb-2 mt-3 whitespace-pre-wrap break-words text-sm text-slate-200">{notification.msg_body}</p>
+                <div
+                  className="notification-detail-body mb-2 mt-3 break-words text-sm text-slate-200"
+                  dangerouslySetInnerHTML={{__html: sanitizeRichText(notification.msg_body)}}
+                />
                 <p className="m-0 text-xs text-slate-500">
                   From {notification.author_name} · {notification.create_date} {notification.create_time}
                 </p>
@@ -352,6 +534,77 @@ export default function PlatformNotifications() {
               className="rounded-xl border border-slate-700 px-3 py-2 font-bold disabled:opacity-50"
               onClick={() => setPage((current) => Math.min(notifications.last_page, current + 1))}
               disabled={loading || page >= notifications.last_page}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="platform-panel mt-6">
+        <div className="mb-5">
+          <h2 className="m-0 text-xl font-extrabold">Sent notices</h2>
+          <p className="mb-0 mt-1 text-sm text-slate-400">
+            {sentNotices.total} broadcast notice(s) sent by you
+          </p>
+        </div>
+        {sentError && <p className="mb-4 rounded-lg bg-red-950 px-3 py-2 text-sm text-red-200" role="alert">{sentError}</p>}
+        {sentLoading ? (
+          <p className="py-4 text-slate-400">Loading sent notices…</p>
+        ) : sentNotices.data.length === 0 ? (
+          <p className="py-4 text-slate-400">You have not sent any platform notices.</p>
+        ) : (
+          <div className="space-y-3">
+            {sentNotices.data.map((notice) => (
+              <article key={notice.group_id} className="rounded-xl border border-slate-800 bg-slate-950/30 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="m-0 text-base font-bold">{notice.msg_title}</h3>
+                    <p className="mb-0 mt-1 text-xs text-slate-500">
+                      Sent to {notice.tenant_count} tenant(s) · {notice.recipient_count} administrator(s) · {notice.created_at}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditNotice(notice)}
+                      className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteSentNotice(notice)}
+                      className="rounded-lg border border-red-900 px-3 py-2 text-xs font-bold text-red-300"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+                <div
+                  className="notification-detail-body mt-3 break-words text-sm text-slate-200"
+                  dangerouslySetInnerHTML={{__html: sanitizeRichText(notice.msg_body)}}
+                />
+              </article>
+            ))}
+          </div>
+        )}
+        <div className="mt-5 flex items-center justify-between gap-3 text-sm text-slate-500">
+          <span>Page {sentNotices.current_page} of {sentNotices.last_page}</span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rounded-xl border border-slate-700 px-3 py-2 font-bold disabled:opacity-50"
+              onClick={() => setSentPage((current) => Math.max(1, current - 1))}
+              disabled={sentLoading || sentPage <= 1}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="rounded-xl border border-slate-700 px-3 py-2 font-bold disabled:opacity-50"
+              onClick={() => setSentPage((current) => Math.min(sentNotices.last_page, current + 1))}
+              disabled={sentLoading || sentPage >= sentNotices.last_page}
             >
               Next
             </button>
@@ -386,7 +639,10 @@ export default function PlatformNotifications() {
               </div>
               <div className="rounded-lg border border-slate-700 p-3">
                 <h3 className="mb-1 text-base font-bold">{noticeDraft.title}</h3>
-                <p className="m-0 whitespace-pre-wrap break-words text-sm text-slate-300">{noticeDraft.body}</p>
+                <div
+                  className="notification-detail-body text-sm text-slate-300"
+                  dangerouslySetInnerHTML={{__html: sanitizeRichText(noticeDraft.body)}}
+                />
               </div>
               <div className="message-form-actions flex flex-wrap justify-end gap-2">
                 <Button variant="outline-secondary" disabled={noticeBusy} onClick={() => setNoticeDraft(null)}>
@@ -420,18 +676,14 @@ export default function PlatformNotifications() {
               </div>
               <div>
                 <label htmlFor="platform-notice-body" className="mb-1 block text-sm font-semibold">Message</label>
-                <textarea
+                <RichTextEditor
                   id="platform-notice-body"
                   value={noticeBody}
-                  onChange={(event) => {
-                    setNoticeBody(event.target.value);
+                  invalid={Boolean(noticeErrors.body)}
+                  onChange={(value: string) => {
+                    setNoticeBody(value);
                     setNoticeErrors((current) => ({...current, body: undefined}));
                   }}
-                  maxLength={5000}
-                  rows={5}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
-                  aria-invalid={Boolean(noticeErrors.body)}
-                  aria-describedby={noticeErrors.body ? 'platform-notice-body-error' : undefined}
                 />
                 {noticeErrors.body && <p id="platform-notice-body-error" className="mt-1 text-sm text-red-300" role="alert">{noticeErrors.body}</p>}
               </div>
@@ -448,6 +700,57 @@ export default function PlatformNotifications() {
             <Button variant="outline-secondary" disabled={noticeBusy} onClick={closeNoticeModal}>Cancel</Button>
           </Modal.Footer>
         )}
+      </Modal>
+      <Modal
+        show={editingNotice !== null}
+        onHide={() => !editingNoticeBusy && setEditingNotice(null)}
+        centered
+        scrollable
+        contentClassName="border border-slate-700 bg-slate-900 text-slate-100"
+      >
+        <Modal.Header closeButton closeVariant="white" className="border-slate-700 bg-slate-900 text-white">
+          <Modal.Title>Edit sent notice</Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="bg-slate-900 text-slate-100">
+          <form onSubmit={saveEditedNotice} className="space-y-4">
+            <div>
+              <label htmlFor="sent-notice-title" className="mb-1 block text-sm font-semibold">Title</label>
+              <input
+                id="sent-notice-title"
+                value={editingNoticeTitle}
+                onChange={(event) => {
+                  setEditingNoticeTitle(event.target.value);
+                  setEditingNoticeErrors((current) => ({...current, title: undefined}));
+                }}
+                maxLength={255}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
+                aria-invalid={Boolean(editingNoticeErrors.title)}
+              />
+              {editingNoticeErrors.title && <p className="mt-1 text-sm text-red-300" role="alert">{editingNoticeErrors.title}</p>}
+            </div>
+            <div>
+              <label htmlFor="sent-notice-body" className="mb-1 block text-sm font-semibold">Message</label>
+              <RichTextEditor
+                id="sent-notice-body"
+                value={editingNoticeBody}
+                invalid={Boolean(editingNoticeErrors.body)}
+                onChange={(value: string) => {
+                  setEditingNoticeBody(value);
+                  setEditingNoticeErrors((current) => ({...current, body: undefined}));
+                }}
+              />
+              {editingNoticeErrors.body && <p className="mt-1 text-sm text-red-300" role="alert">{editingNoticeErrors.body}</p>}
+            </div>
+            <div className="message-form-actions flex justify-end gap-2">
+              <Button type="button" variant="outline-secondary" disabled={editingNoticeBusy} onClick={() => setEditingNotice(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="success" disabled={editingNoticeBusy}>
+                {editingNoticeBusy ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+          </form>
+        </Modal.Body>
       </Modal>
     </section>
   );

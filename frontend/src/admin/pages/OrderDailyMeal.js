@@ -8,6 +8,7 @@ import cogoToast from '../../utils/cogoToast';
 import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
+import MemberTokenSelect from '../../components/MemberTokenSelect';
 import Select2Field from '../../components/Select2Field';
 import MealQuantityStepper from '../../components/MealQuantityStepper';
 import {getCurrentMonthDateRange} from '../../utils/dateRange';
@@ -522,10 +523,10 @@ class OrderDailyMeal extends React.Component{
                     </Modal.Header>
                     <Modal.Body className="meal-order-modal">
                         <label className="form-label" htmlFor="admin-order-member"><b>Member</b></label>
-                        <Select2Field
-                            key={`member-options-${members.length}`}
+                        <MemberTokenSelect
                             id="admin-order-member"
                             value={String(token_no || '')}
+                            members={members}
                             onChange={(value)=> this.setState({
                                 token_no: value,
                                 errors: {...this.state.errors, token_no: ''},
@@ -533,15 +534,8 @@ class OrderDailyMeal extends React.Component{
                             })}
                             disabled={Boolean(editID) || members.length === 0}
                             dropdownParent="#admin-meal-order-modal .modal-content"
-                            ariaLabel="Search member by name, token, mobile, or email"
-                        >
-                            <option value="" disabled>Search by name, token, mobile, or email</option>
-                            {members.map(member => (
-                                <option key={member.id} value={String(member.token_no)}>
-                                    {[member.name, `Token ${member.token_no}`, member.phone, member.email].filter(Boolean).join(' · ')}
-                                </option>
-                            ))}
-                        </Select2Field>
+                            ariaLabel="Search member by name or token"
+                        />
                         {this.state.errors.token_no && <p className="field-error" role="alert">{this.state.errors.token_no}</p>}
                         {memberLoadError && <p className="field-error" role="alert">{memberLoadError}</p>}
                         <label className="form-label"><b>Meal Order Date</b></label>

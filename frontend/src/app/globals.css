@@ -4472,6 +4472,126 @@ body {
   line-height: 1.5;
 }
 
+.support-messenger-bubble-text.is-deleted {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.support-messenger-edit-input {
+  display: block;
+  width: min(58vw, 460px);
+  min-height: 76px;
+  max-height: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  resize: vertical;
+}
+
+.support-messenger-bubble.is-mine .support-messenger-edit-input {
+  color: var(--text-primary);
+}
+
+.support-messenger-message-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 3px;
+}
+
+.support-messenger-message-actions button,
+.support-messenger-select-messages {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.support-messenger-message-actions button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.support-messenger-select-messages {
+  min-height: 34px;
+  margin-left: auto;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.support-messenger-message-actions button:hover:not(:disabled),
+.support-messenger-select-messages:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.support-messenger-message-actions button:disabled,
+.support-messenger-select-messages:disabled {
+  cursor: wait;
+  opacity: .5;
+}
+
+.support-messenger-message-select {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0 3px 12px;
+  accent-color: var(--accent);
+}
+
+.support-messenger-delete-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.support-messenger-delete-toolbar span {
+  margin-right: auto;
+}
+
+.support-messenger-delete-toolbar button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.support-messenger-delete-toolbar button:last-child {
+  border-color: #dc3545;
+  color: #dc3545;
+}
+
+.support-messenger-delete-toolbar button:disabled {
+  cursor: wait;
+  opacity: .5;
+}
+
 .support-messenger-bubble-meta {
   display: flex;
   align-items: center;
@@ -4954,6 +5074,16 @@ body {
     padding: 10px 12px;
   }
 
+  .support-messenger-select-messages {
+    min-height: 30px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+
+  .support-messenger-edit-input {
+    width: min(68vw, 460px);
+  }
+
   .support-messenger-thread {
     padding: 15px 12px;
   }
@@ -4971,6 +5101,11 @@ body {
   .support-messenger-composer {
     gap: 8px;
     padding: 9px 10px;
+  }
+
+  .support-messenger-delete-toolbar {
+    gap: 6px;
+    padding: 8px 10px;
   }
 
   .support-messenger-send {
@@ -5002,6 +5137,38 @@ body {
 
   body.support-chat-keyboard-open .support-chat-heading {
     display: none;
+  }
+
+  body.support-chat-keyboard-open .platform-support-chat-page .support-chat-heading {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 12px;
+  }
+
+  body.support-chat-keyboard-open .platform-support-chat-page .support-chat-heading-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+
+  body.support-chat-keyboard-open .platform-support-chat-page .support-chat-eyebrow {
+    font-size: 9px;
+  }
+
+  body.support-chat-keyboard-open .platform-support-chat-page .support-chat-title {
+    font-size: 16px;
+  }
+
+  body.support-chat-keyboard-open .platform-support-chat-page .support-chat-description {
+    display: none;
+  }
+
+  body.support-chat-keyboard-open .platform-support-chat-page .support-chat-status {
+    gap: 5px;
+    padding: 5px 7px;
+    font-size: 9px;
   }
 
   body.support-chat-keyboard-open .support-chat-alert {

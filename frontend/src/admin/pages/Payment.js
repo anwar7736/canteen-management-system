@@ -6,7 +6,7 @@ import API from './../api/api';
 import cogoToast from '../../utils/cogoToast';
 import {Navigate} from 'react-router-dom';
 import SideBar from '../components/SideBar';
-import Select2Field from '../../components/Select2Field';
+import MemberTokenSelect from '../../components/MemberTokenSelect';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import {getCurrentMonthDateRange} from '../../utils/dateRange';
@@ -35,6 +35,8 @@ class Payment extends React.Component{
         state={
             dataTable : [],
             allDataTable: [],
+            members: [],
+            memberLoadError: '',
             token_no   : '',
             ...getCurrentMonthDateRange(),
             show : false,
@@ -58,8 +60,30 @@ class Payment extends React.Component{
             {
                 this.setState({redirectStatus: true});
             }
+            this.loadMembers();
              this.filterByDate();
      }
+
+       loadMembers=()=>{
+            Axios.get(API.AllMembers)
+               .then(({data})=>{
+                   if (!Array.isArray(data)) {
+                       this.setState({members: [], memberLoadError: 'Unable to load canteen members.'});
+                       return;
+                   }
+                   const members = data.filter(member => member.role === 'user');
+                   this.setState({
+                       members,
+                       memberLoadError: members.length ? '' : 'No members are available in this canteen.',
+                   });
+               })
+               .catch(error=>{
+                   this.setState({
+                       members: [],
+                       memberLoadError: getFormError(error, 'Unable to load canteen members.'),
+                   });
+               });
+        }
 
        resetForm=()=>{
             this.setState({...getCurrentMonthDateRange(), filterError: ''}, this.filterByDate);
@@ -330,10 +354,22 @@ class Payment extends React.Component{
                         <strong><p className="text-danger">{this.state.modalTitle}</p></strong>
                     </Modal.Header>
                     <Modal.Body>
-                        <label className="form-label"><b>Token No</b></label>
-                        <input value={token_no} aria-invalid={Boolean(this.state.errors.token_no)} onChange={(e)=> {this.setState({token_no:e.target.value, errors: {...this.state.errors, token_no: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.token_no ? 'is-invalid' : ''}`} type="text"/>
+                        <label className="form-label" htmlFor="admin-payment-member"><b>Member</b></label>
+                        <MemberTokenSelect
+                            id="admin-payment-member"
+                            value={String(token_no || '')}
+                            members={this.state.members}
+                            onChange={(value)=> this.setState({
+                                token_no: value,
+                                errors: {...this.state.errors, token_no: ''},
+                                formError: '',
+                            })}
+                            dropdownParent="#payment-form-modal .modal-content"
+                            ariaLabel="Search member by name or token"
+                        />
                         {this.state.errors.token_no && <p className="field-error" role="alert">{this.state.errors.token_no}</p>}
-                            <label className="form-label" htmlFor="payment-period"><b>Payment Month</b></label>
+                        {this.state.memberLoadError && <p className="field-error" role="alert">{this.state.memberLoadError}</p>}
+                        <label className="form-label" htmlFor="payment-period"><b>Payment Month</b></label>
                             <input
                                 id="payment-period"
                                 type="month"

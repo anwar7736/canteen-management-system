@@ -500,6 +500,92 @@ class SupportChatTest extends TestCase
             ->assertJsonPath('messages.0.author.photo', 'admins/avatar-admin.jpg');
     }
 
+    public function test_sender_can_edit_and_both_participants_can_delete_one_or_many_messages(): void
+    {
+        Event::fake([SupportMessageSent::class]);
+        app(PusherConfiguration::class)->save('123456', 'test-key', 'test-secret', 'mt1', false, false);
+        $member = $this->createUser('user', 'delete-chat-member');
+        $admin = $this->createUser('admin', 'delete-chat-admin');
+        $otherAdmin = $this->createUser('admin', 'delete-chat-other-admin');
+        $headers = ['X-Tenant-Slug' => $this->tenant->slug];
+
+        Sanctum::actingAs($member, ['user']);
+        $created = $this->withHeaders($headers)
+            ->postJson('/api/user/support/conversations', [
+                'subject' => 'Edit and delete',
+                'body' => 'Member message.',
+            ])
+            ->assertCreated();
+        $conversationId = $created->json('id');
+        $memberMessageId = $created->json('messages.0.id');
+
+        Sanctum::actingAs($admin, ['admin']);
+        $reply = $this->withHeaders($headers)
+            ->postJson("/api/tenant/member-conversations/{$conversationId}/messages", [
+                'body' => 'Admin reply.',
+            ])
+            ->assertOk();
+        $adminMessageId = $reply->json('messages.1.id');
+        $this->withHeaders($headers)
+            ->patchJson("/api/tenant/member-conversations/{$conversationId}/messages/{$memberMessageId}", [
+                'body' => 'Not the author.',
+            ])
+            ->assertNotFound();
+        Sanctum::actingAs($otherAdmin, ['admin']);
+        $this->withHeaders($headers)
+            ->patchJson("/api/tenant/member-conversations/{$conversationId}/messages/{$adminMessageId}", [
+                'body' => 'Not the author.',
+            ])
+            ->assertNotFound();
+
+        Sanctum::actingAs($member, ['user']);
+        $this->withHeaders($headers)
+            ->patchJson("/api/user/support/conversations/{$conversationId}/messages/{$memberMessageId}", [
+                'body' => 'Member message edited.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('messages.0.body', 'Member message edited.');
+        $this->withHeaders($headers)
+            ->deleteJson("/api/user/support/conversations/{$conversationId}/messages", [
+                'message_ids' => [$adminMessageId],
+                'delete_for' => 'me',
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'messages');
+
+        Sanctum::actingAs($admin, ['admin']);
+        $this->withHeaders($headers)
+            ->getJson("/api/tenant/member-conversations/{$conversationId}")
+            ->assertOk()
+            ->assertJsonCount(2, 'messages');
+        $this->withHeaders($headers)
+            ->deleteJson("/api/tenant/member-conversations/{$conversationId}/messages", [
+                'message_ids' => [$memberMessageId],
+                'delete_for' => 'everyone',
+            ])
+            ->assertOk()
+            ->assertJsonPath('messages.0.body', '')
+            ->assertJsonStructure(['messages' => [['deleted_for_everyone_at']]]);
+
+        Sanctum::actingAs($member, ['user']);
+        $this->withHeaders($headers)
+            ->getJson("/api/user/support/conversations/{$conversationId}")
+            ->assertOk()
+            ->assertJsonCount(1, 'messages')
+            ->assertJsonStructure(['messages' => [['deleted_for_everyone_at']]]);
+
+        Sanctum::actingAs($admin, ['admin']);
+        $this->withHeaders($headers)
+            ->deleteJson("/api/tenant/member-conversations/{$conversationId}/messages", [
+                'message_ids' => [$memberMessageId, $adminMessageId],
+                'delete_for' => 'everyone',
+            ])
+            ->assertOk()
+            ->assertJsonCount(2, 'messages')
+            ->assertJsonStructure(['messages' => [['deleted_for_everyone_at']]]);
+        Event::assertDispatched(SupportMessageSent::class);
+    }
+
     private function createUser(string $role, string $username, ?Tenant $tenant = null): User
     {
         return User::create([

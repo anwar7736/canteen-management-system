@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\N8nAssistantService;
 use App\Services\PlatformNoticeDeliveryService;
+use App\Support\RichTextContent;
 use App\Tenancy\TenantScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,7 @@ class PlatformAdminAssistantController extends Controller
                 Rule::exists('tenants', 'id')->where('status', 'active'),
             ],
         ]);
+        $this->ensureNoticeBodyHasContent($validated['body']);
         $tenantIds = !empty($validated['all_tenants'])
             ? Tenant::query()
                 ->where('status', 'active')
@@ -322,5 +324,14 @@ class PlatformAdminAssistantController extends Controller
             'tenant_count' => $result['tenant_count'],
             'recipient_count' => $result['recipient_count'],
         ]);
+    }
+
+    private function ensureNoticeBodyHasContent(string $body): void
+    {
+        if (!RichTextContent::hasContent($body)) {
+            throw ValidationException::withMessages([
+                'body' => ['Enter your message.'],
+            ]);
+        }
     }
 }

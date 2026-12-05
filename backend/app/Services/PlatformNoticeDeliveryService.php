@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Tenancy\TenantScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 class PlatformNoticeDeliveryService
 {
@@ -40,12 +41,25 @@ class PlatformNoticeDeliveryService
         }
 
         $createdAt = now('Asia/Dhaka');
+        $recipientCount = $adminsByTenant->sum(fn ($admins) => $admins->count());
+        $groupId = (string) Str::uuid();
+        DB::table('platform_notice_groups')->insert([
+            'id' => $groupId,
+            'platform_admin_id' => $author->getKey(),
+            'title' => mb_substr($title, 0, 255),
+            'body' => $body,
+            'tenant_count' => $tenants->count(),
+            'recipient_count' => $recipientCount,
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+
         $notificationPushTargets = [];
-        $recipientCount = 0;
         foreach ($tenants as $tenant) {
             $admins = $adminsByTenant->get($tenant->getKey());
             $notificationId = DB::table('notifications')->insertGetId([
                 'tenant_id' => $tenant->getKey(),
+                'platform_notice_group_id' => $groupId,
                 'author_id' => $author->getKey(),
                 'author_name' => $author->name,
                 'msg_title' => mb_substr($title, 0, 255),
@@ -57,7 +71,6 @@ class PlatformNoticeDeliveryService
                 'notification_id' => $notificationId,
                 'url' => '/t/'.rawurlencode($tenant->slug).'/admin/notification',
             ];
-            $recipientCount += $admins->count();
 
             foreach ($admins->chunk(500) as $adminChunk) {
                 DB::table('notification_details')->insert(

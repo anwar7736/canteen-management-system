@@ -2,7 +2,7 @@
 
 import { Fragment, FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faChevronDown, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faStop } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faChevronDown, faComments, faMagnifyingGlass, faMicrophone, faPaperPlane, faStop, faTrash } from '@fortawesome/free-solid-svg-icons';
 import TypingIndicator from '../TypingIndicator';
 import { useSupportRealtime, useSupportTyping, useSupportTypingIndicators, type SupportConversationReadEvent } from '../../lib/support-realtime';
 import { formatChatTime, formatMessageDay, formatMessageTime, getChatPreview } from '../../lib/support-chat-ui';
@@ -10,12 +10,16 @@ import { useVoiceToText } from '../../lib/use-voice-to-text';
 import SupportAvatar from '../SupportAvatar';
 import SupportMessageReceipt from '../SupportMessageReceipt';
 import SupportChatMobileViewport from '../SupportChatMobileViewport';
+import SupportMessageActions from '../SupportMessageActions';
+import confirmAction from '../../utils/confirmAction';
 
 type SupportMessage = {
   id: number;
+  author_id: number | null;
   author_role: string;
   body: string;
   created_at: string;
+  deleted_for_everyone_at?: string | null;
   is_read?: boolean;
   author: { name: string; username: string; photo?: string | null } | null;
 };
@@ -37,6 +41,7 @@ type SupportConversation = {
     author_role: string;
     body: string;
     created_at: string;
+    deleted_for_everyone_at?: string | null;
   } | null;
 };
 
@@ -79,6 +84,12 @@ export default function PlatformSupport() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activeConversation, setActiveConversation] = useState<SupportConversation | null>(null);
   const [reply, setReply] = useState('');
+  const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
+  const [editingMessageBody, setEditingMessageBody] = useState('');
+  const [savingMessage, setSavingMessage] = useState(false);
+  const [selectingMessages, setSelectingMessages] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<number[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [conversationReloadKey, setConversationReloadKey] = useState(0);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingConversation, setLoadingConversation] = useState(false);
@@ -92,6 +103,11 @@ export default function PlatformSupport() {
   const isAtBottomRef = useRef(true);
   const forceScrollOnNextLoadRef = useRef(false);
   const conversationLoadVersionRef = useRef(0);
+
+  useEffect(() => {
+    const userId = Number(localStorage.getItem('id'));
+    if (Number.isSafeInteger(userId) && userId > 0) setCurrentUserId(userId);
+  }, []);
 
   const loadConversation = useCallback(async (conversationId: number) => {
     const requestVersion = ++conversationLoadVersionRef.current;
@@ -252,6 +268,10 @@ export default function PlatformSupport() {
   useEffect(() => {
     isAtBottomRef.current = true;
     setShowScrollToBottom(false);
+    setEditingMessageId(null);
+    setEditingMessageBody('');
+    setSelectingMessages(false);
+    setSelectedMessageIds([]);
   }, [selectedId]);
 
   useLayoutEffect(() => {
@@ -308,6 +328,75 @@ export default function PlatformSupport() {
     }
   }
 
+  async function saveEditedMessage(messageId: number) {
+    if (selectedId === null || !editingMessageBody.trim()) {
+      setError('Write a message before saving.');
+      return;
+    }
+
+    setSavingMessage(true);
+    setError('');
+    try {
+      const response = await fetch(
+        `/api/backend/platform/support/conversations/${selectedId}/messages/${messageId}`,
+        {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+          body: JSON.stringify({body: editingMessageBody.trim()}),
+        }
+      );
+      const result = await readJson(response);
+      if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)) {
+        throw new Error('The updated conversation response was invalid.');
+      }
+      setActiveConversation(result as SupportConversation);
+      setEditingMessageId(null);
+      setEditingMessageBody('');
+      setRefreshKey((current) => current + 1);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to update this message.');
+    } finally {
+      setSavingMessage(false);
+    }
+  }
+
+  async function deleteSelectedMessages(deleteFor: 'me' | 'everyone') {
+    if (selectedId === null || selectedMessageIds.length === 0) return;
+    const confirmed = await confirmAction({
+      title: deleteFor === 'everyone' ? 'Delete for everyone?' : 'Delete for me?',
+      text: deleteFor === 'everyone'
+        ? 'Selected messages will be removed for everyone in this conversation.'
+        : 'Selected messages will only be hidden from your conversation.',
+      confirmButtonText: deleteFor === 'everyone' ? 'Delete for everyone' : 'Delete for me',
+    });
+    if (!confirmed) return;
+
+    setSavingMessage(true);
+    setError('');
+    try {
+      const response = await fetch(
+        `/api/backend/platform/support/conversations/${selectedId}/messages`,
+        {
+          method: 'DELETE',
+          headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+          body: JSON.stringify({message_ids: selectedMessageIds, delete_for: deleteFor}),
+        }
+      );
+      const result = await readJson(response);
+      if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)) {
+        throw new Error('The updated conversation response was invalid.');
+      }
+      setActiveConversation(result as SupportConversation);
+      setSelectedMessageIds([]);
+      setSelectingMessages(false);
+      setRefreshKey((current) => current + 1);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to delete these messages.');
+    } finally {
+      setSavingMessage(false);
+    }
+  }
+
   const statusLabel = realtimeStatus === 'connected'
     ? 'Live updates connected'
     : realtimeStatus === 'disabled'
@@ -327,7 +416,7 @@ export default function PlatformSupport() {
   return (
     <section className="platform-page">
       <div>
-        <div className="support-chat-page">
+        <div className="support-chat-page platform-support-chat-page">
           <header className="support-chat-heading">
             <div className="support-chat-heading-copy">
               <span className="support-chat-heading-mark" aria-hidden="true">
@@ -492,6 +581,18 @@ export default function PlatformSupport() {
                     <span className={`support-messenger-status-pill ${activeConversation.status === 'open' ? 'is-open' : 'is-closed'}`}>
                       {activeConversation.status}
                     </span>
+                    <button
+                      type="button"
+                      className="support-messenger-select-messages"
+                      disabled={savingMessage || editingMessageId !== null}
+                      onClick={() => {
+                        setSelectingMessages((current) => !current);
+                        setSelectedMessageIds([]);
+                      }}
+                      aria-pressed={selectingMessages}
+                    >
+                      {selectingMessages ? 'Cancel' : <><FontAwesomeIcon icon={faTrash} aria-hidden="true" /> Select</>}
+                    </button>
                   </header>
                   <div ref={threadRef} onScroll={handleThreadScroll} className="support-messenger-thread">
                     {messages.length === 0 ? (
@@ -506,19 +607,64 @@ export default function PlatformSupport() {
                       const showDay = !previousMessage
                         || new Date(previousMessage.created_at).toDateString() !== new Date(message.created_at).toDateString();
                       const author = mine ? 'You' : message.author?.name || 'Canteen admin';
+                      const deletedForEveryone = Boolean(message.deleted_for_everyone_at);
+                      const ownsMessage = currentUserId !== null && message.author_id === currentUserId;
+                      const editing = editingMessageId === message.id;
 
                       return (
                         <Fragment key={message.id}>
                           {showDay && <span className="support-messenger-day">{formatMessageDay(message.created_at)}</span>}
                           <div className={`support-messenger-row ${mine ? 'is-mine' : ''}`}>
+                            {selectingMessages && !deletedForEveryone && (
+                              <input
+                                type="checkbox"
+                                className="support-messenger-message-select"
+                                aria-label={`Select message from ${author}`}
+                                checked={selectedMessageIds.includes(message.id)}
+                                onChange={(event) => setSelectedMessageIds((current) => (
+                                  event.target.checked
+                                    ? [...current, message.id]
+                                    : current.filter((id) => id !== message.id)
+                                ))}
+                              />
+                            )}
                             <article className={`support-messenger-bubble ${mine ? 'is-mine' : ''}`}>
                               <span className="support-messenger-bubble-author">{author}</span>
-                              <p className="support-messenger-bubble-text">{message.body}</p>
+                              {editing ? (
+                                <textarea
+                                  className="support-messenger-edit-input"
+                                  value={editingMessageBody}
+                                  onChange={(event) => setEditingMessageBody(event.target.value)}
+                                  maxLength={20000}
+                                  rows={3}
+                                  aria-label="Edit message"
+                                />
+                              ) : deletedForEveryone ? (
+                                <p className="support-messenger-bubble-text is-deleted">This message was deleted.</p>
+                              ) : (
+                                <p className="support-messenger-bubble-text">{message.body}</p>
+                              )}
                               <span className="support-messenger-bubble-meta">
                                 <time className="support-messenger-bubble-time">{formatMessageTime(message.created_at)}</time>
-                                {mine && <SupportMessageReceipt isRead={Boolean(message.is_read)} />}
+                                {mine && !deletedForEveryone && <SupportMessageReceipt isRead={Boolean(message.is_read)} />}
                               </span>
                             </article>
+                            {ownsMessage && !deletedForEveryone && !selectingMessages && (
+                              <SupportMessageActions
+                                editing={editing}
+                                disabled={savingMessage}
+                                onEdit={() => {
+                                  setEditingMessageId(message.id);
+                                  setEditingMessageBody(message.body);
+                                  setError('');
+                                }}
+                                onSave={() => void saveEditedMessage(message.id)}
+                                onCancel={() => {
+                                  setEditingMessageId(null);
+                                  setEditingMessageBody('');
+                                }}
+                              />
+                            )}
                           </div>
                         </Fragment>
                       );
@@ -528,6 +674,7 @@ export default function PlatformSupport() {
                     <button
                       type="button"
                       className="support-messenger-scroll-bottom"
+                      onPointerDown={(event) => event.preventDefault()}
                       onClick={() => scrollToBottom()}
                       aria-label="Scroll to latest messages"
                       title="Scroll to latest messages"
@@ -538,6 +685,25 @@ export default function PlatformSupport() {
                   {typingByConversation[activeConversation.id] && (
                     <div className="support-chat-typing">
                       <TypingIndicator label="Canteen admin is typing" />
+                    </div>
+                  )}
+                  {selectingMessages && (
+                    <div className="support-messenger-delete-toolbar">
+                      <span>{selectedMessageIds.length} selected</span>
+                      <button
+                        type="button"
+                        disabled={savingMessage || selectedMessageIds.length === 0}
+                        onClick={() => void deleteSelectedMessages('me')}
+                      >
+                        Delete for me
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingMessage || selectedMessageIds.length === 0}
+                        onClick={() => void deleteSelectedMessages('everyone')}
+                      >
+                        Delete for everyone
+                      </button>
                     </div>
                   )}
                   {replyError && <p id="platform-support-reply-error" className="field-error mx-3 mb-1" role="alert">{replyError}</p>}

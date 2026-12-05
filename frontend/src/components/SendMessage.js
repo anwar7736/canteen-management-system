@@ -6,6 +6,11 @@ import {Navigate} from 'react-router-dom';
 import {Link} from "react-router-dom";
 import Axios from 'axios';
 import {getFieldErrors, getFormError} from '../utils/formValidation';
+import RichTextEditor from './RichTextEditor';
+
+function hasMessageContent(value) {
+	return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim().length > 0;
+}
 
 class SendMessage extends React.Component{
 		state = {
@@ -30,7 +35,7 @@ SendMessage=(e)=>{
 	const errors = {};
 	if (!author_name.trim()) errors.author_name = 'Enter your full name.';
 	if (!msg_title.trim()) errors.msg_title = 'Enter a message title.';
-	if (!msg_body.trim()) errors.msg_body = 'Enter your message.';
+	if (!hasMessageContent(msg_body)) errors.msg_body = 'Enter your message.';
 	this.setState({errors, formError: ''});
 	if (Object.keys(errors).length) return;
 
@@ -95,7 +100,7 @@ SendMessage=(e)=>{
 						  </Form.Group>
 						  <Form.Group controlId="messageBody">
 						  <Form.Label>Enter Message Body</Form.Label>
-						   <Form.Control as="textarea" rows={6} value={this.state.msg_body} isInvalid={Boolean(this.state.errors.msg_body)} aria-invalid={Boolean(this.state.errors.msg_body)} placeholder="Enter message description..." onChange={(e)=> {this.setState({msg_body:e.target.value, errors: {...this.state.errors, msg_body: ''}, formError: ''})}} />
+						   <RichTextEditor id="message-body" value={this.state.msg_body} invalid={Boolean(this.state.errors.msg_body)} onChange={(value)=> {this.setState({msg_body:value, errors: {...this.state.errors, msg_body: ''}, formError: ''})}} />
 						   {this.state.errors.msg_body && <Form.Control.Feedback type="invalid">{this.state.errors.msg_body}</Form.Control.Feedback>}
 						  </Form.Group>
 						  {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}

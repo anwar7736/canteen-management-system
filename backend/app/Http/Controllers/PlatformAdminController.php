@@ -361,6 +361,29 @@ class PlatformAdminController extends Controller
         return response()->json($plan->fresh(), $plan->wasRecentlyCreated ? 201 : 200);
     }
 
+    public function deletePlan(SubscriptionPlan $plan): JsonResponse
+    {
+        return DB::transaction(function () use ($plan) {
+            $plan = SubscriptionPlan::query()->lockForUpdate()->findOrFail($plan->getKey());
+            $hasSubscriptionHistory = TenantSubscription::query()
+                ->where('plan_id', $plan->getKey())
+                ->exists()
+                || SubscriptionPayment::query()
+                    ->where('plan_id', $plan->getKey())
+                    ->exists();
+
+            if ($hasSubscriptionHistory) {
+                return response()->json([
+                    'message' => 'This plan is linked to subscription or payment history. Deactivate it instead.',
+                ], 409);
+            }
+
+            $plan->delete();
+
+            return response()->json(['message' => 'Subscription plan deleted.']);
+        });
+    }
+
     private function findTenantUser(Tenant $tenant, int $userId): User
     {
         return User::withoutGlobalScope(TenantScope::class)
