@@ -2,7 +2,7 @@ import React from 'react';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faMinus, faPlus} from '@fortawesome/free-solid-svg-icons';
 
-export default function MealQuantityStepper({id, label, value, invalid, onChange}) {
+export default function MealQuantityStepper({id, label, value, invalid, disabled = false, onChange}) {
     const quantity = Number(value);
     const currentQuantity = Number.isFinite(quantity) ? Math.trunc(quantity) : 0;
 
@@ -17,7 +17,7 @@ export default function MealQuantityStepper({id, label, value, invalid, onChange
                 type="button"
                 className="meal-quantity-stepper-button"
                 onClick={() => adjustQuantity(-1)}
-                disabled={currentQuantity <= 0}
+                disabled={disabled || currentQuantity <= 0}
                 aria-label={`Decrease ${label} quantity`}
             >
                 <FontAwesomeIcon icon={faMinus} aria-hidden="true" />
@@ -31,6 +31,7 @@ export default function MealQuantityStepper({id, label, value, invalid, onChange
                 inputMode="numeric"
                 aria-invalid={invalid}
                 aria-describedby={invalid ? `${id}-error` : undefined}
+                disabled={disabled}
                 className={`form-control meal-quantity-stepper-input${invalid ? ' is-invalid' : ''}`}
                 onChange={(event) => onChange(event.target.value)}
                 value={value}
@@ -39,7 +40,7 @@ export default function MealQuantityStepper({id, label, value, invalid, onChange
                 type="button"
                 className="meal-quantity-stepper-button"
                 onClick={() => adjustQuantity(1)}
-                disabled={currentQuantity >= 5}
+                disabled={disabled || currentQuantity >= 5}
                 aria-label={`Increase ${label} quantity`}
             >
                 <FontAwesomeIcon icon={faPlus} aria-hidden="true" />

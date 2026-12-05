@@ -9,7 +9,7 @@
 <body>
     <span><b>Hi</b></span> <span style="color:gray">{{$data['name']}},</span>
     <p>
-        Welcome to our Canteen Management System. <br/>Now you are our new registered customer.<br/>
+        Welcome to Smart CanteenAI. <br/>You are now a registered customer.<br/>
         <br/>        
         <h3>Registration Date : {{$data['reg_date']}}<h3>
         <h3>Your Token No : {{$data['token_no']}}<h3>
@@ -23,7 +23,7 @@
         <br/>
         <br/>
         <b style="color:green">Best Regards,</b><br/>
-        {{env('APP_NAME')}} Support Team
+        {{config('app.name', 'Smart CanteenAI')}} Support Team
     </p>
 </body>
 </html>

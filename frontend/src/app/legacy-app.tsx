@@ -5,7 +5,7 @@ import LoadingScreen from '../components/LoadingScreen';
 
 const App = dynamic(() => import('../App'), {
   ssr: false,
-  loading: () => <LoadingScreen label="Loading Canteen Management" />,
+  loading: () => <LoadingScreen />,
 });
 
 export default function LegacyApp() {

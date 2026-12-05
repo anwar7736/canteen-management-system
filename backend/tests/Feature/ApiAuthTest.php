@@ -892,6 +892,100 @@ class ApiAuthTest extends TestCase
             ->assertJsonValidationErrors('meal_given_date');
     }
 
+    public function test_member_edits_and_cancellation_respect_each_meal_cutoff(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-07-14 13:00:00', 'Asia/Dhaka'));
+        [$user, $token, $orderId, $mealDate] = $this->createMemberOrderFixture('meal-cutoff', 1, 1);
+        $ordersUrl = "/api/GetTodayOrderInfo/{$user->id}/{$user->token_no}?from_date={$mealDate}&to_date={$mealDate}";
+
+        $this->withToken($token)
+            ->getJson($ordersUrl)
+            ->assertOk()
+            ->assertJsonPath('0.lunch_editable', false)
+            ->assertJsonPath('0.dinner_editable', true)
+            ->assertJsonPath('0.details_editable', false)
+            ->assertJsonPath('0.order_editable', true)
+            ->assertJsonPath('0.cancel_editable', false);
+
+        $this->withToken($token)
+            ->postJson('/api/ChangeOrderedMeal', [
+                'order_id' => $orderId,
+                'token_no' => (string) $user->token_no,
+                'lunch' => 1,
+                'dinner' => 2,
+                'parcel' => 0,
+            ])
+            ->assertOk();
+        $this->assertDatabaseHas('order_meals', ['id' => $orderId, 'lunch' => 1, 'dinner' => 2]);
+
+        $this->withToken($token)
+            ->postJson('/api/ChangeOrderedMeal', [
+                'order_id' => $orderId,
+                'token_no' => (string) $user->token_no,
+                'lunch' => 2,
+                'dinner' => 2,
+                'parcel' => 0,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('lunch');
+
+        $this->withToken($token)
+            ->getJson("/api/DeleteTodayOrderedMeal/{$orderId}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order_id');
+        $this->assertNotSoftDeleted('order_meals', ['id' => $orderId]);
+    }
+
+    public function test_member_can_cancel_and_view_orders_in_history_without_blocking_a_new_order(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-07-14 13:00:00', 'Asia/Dhaka'));
+        [$user, $token, $orderId, $mealDate] = $this->createMemberOrderFixture('meal-cancel', 0, 1);
+        $ordersUrl = "/api/GetTodayOrderInfo/{$user->id}/{$user->token_no}?from_date={$mealDate}&to_date={$mealDate}";
+
+        $this->withToken($token)
+            ->getJson($ordersUrl.'&include_cancelled=1')
+            ->assertOk()
+            ->assertJsonPath('0.cancel_editable', true);
+
+        $this->withToken($token)
+            ->getJson("/api/DeleteTodayOrderedMeal/{$orderId}")
+            ->assertOk();
+        $this->assertSoftDeleted('order_meals', ['id' => $orderId]);
+        $this->withToken($token)
+            ->getJson($ordersUrl.'&include_cancelled=1')
+            ->assertOk()
+            ->assertJsonPath('0.status', 'Cancelled');
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-07-14 19:00:00', 'Asia/Dhaka'));
+        $this->withToken($token)
+            ->getJson("/api/RestoreTodayOrderedMeal/{$orderId}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('order_id');
+        $this->assertSoftDeleted('order_meals', ['id' => $orderId]);
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-07-14 13:00:00', 'Asia/Dhaka'));
+        $this->withToken($token)
+            ->getJson("/api/RestoreTodayOrderedMeal/{$orderId}")
+            ->assertOk();
+        $this->assertNotSoftDeleted('order_meals', ['id' => $orderId]);
+
+        $this->withToken($token)
+            ->getJson("/api/DeleteTodayOrderedMeal/{$orderId}")
+            ->assertOk();
+        $this->withToken($token)
+            ->postJson('/api/OrderDailyMeal', [
+                'token_no' => (string) $user->token_no,
+                'lunch' => 0,
+                'dinner' => 1,
+                'parcel' => 0,
+                'meal_given_date' => $mealDate,
+            ])
+            ->assertOk();
+        $this->withToken($token)
+            ->getJson("/api/RestoreTodayOrderedMeal/{$orderId}")
+            ->assertConflict();
+    }
+
     public function test_admin_delivery_management_is_tenant_scoped_and_keeps_inactive_partners(): void
     {
         $admin = $this->createUser('admin', 'delivery-management-admin');
@@ -2069,6 +2163,62 @@ class ApiAuthTest extends TestCase
         $this->assertEquals($totalPayment, (float) $statement->total_payment);
         $this->assertEquals($give, (float) $statement->give);
         $this->assertEquals($take, (float) $statement->take);
+    }
+
+    private function createMemberOrderFixture(string $suffix, int $lunch, int $dinner): array
+    {
+        $tenant = Tenant::query()->firstOrFail();
+        app(TenantContext::class)->set($tenant);
+        $user = $this->createUser('user', $suffix);
+        $plan = SubscriptionPlan::create([
+            'name' => ucfirst($suffix).' Plan',
+            'slug' => $suffix.'-plan',
+            'price' => 100,
+            'currency' => 'BDT',
+            'interval' => 'monthly',
+            'trial_days' => 0,
+            'active' => true,
+        ]);
+        TenantSubscription::create([
+            'tenant_id' => $tenant->id,
+            'plan_id' => $plan->id,
+            'status' => 'active',
+        ]);
+        MealRate::create([
+            'lunch_expiry_time' => '12:00',
+            'dinner_expiry_time' => '18:00',
+            'lunch_rate' => 100,
+            'lunch_rate_bangla' => '১০০',
+            'dinner_rate' => 100,
+            'dinner_rate_bangla' => '১০০',
+            'total_rate' => 200,
+        ]);
+
+        $mealDate = now('Asia/Dhaka')->addDay()->toDateString();
+        $orderId = DB::table('order_meals')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'user_id' => $user->id,
+            'token_no' => $user->token_no,
+            'lunch' => $lunch,
+            'lunch_amount' => $lunch * 100,
+            'dinner' => $dinner,
+            'dinner_amount' => $dinner * 100,
+            'total_meal' => $lunch + $dinner,
+            'delivery_charge' => 0,
+            'total_amount' => ($lunch + $dinner) * 100,
+            'is_parcel' => 'No',
+            'status' => 'Pending',
+            'meal_given_date' => $mealDate,
+            'created_at' => now('Asia/Dhaka'),
+            'updated_at' => now('Asia/Dhaka'),
+        ]);
+
+        return [
+            $user,
+            $user->createToken($suffix.'-test', ['user'])->plainTextToken,
+            $orderId,
+            $mealDate,
+        ];
     }
 
     private function createUser(string $role, string $suffix = 'account'): User

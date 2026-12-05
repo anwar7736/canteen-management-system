@@ -31,6 +31,11 @@ class UserList extends React.Component{
             show:false,
             deleteID:"",
             editID:"",
+            loadingOrder: false,
+            lunchEditable: false,
+            dinnerEditable: false,
+            detailsEditable: false,
+            undoOrderId: "",
             user_id : "",
             token_no : "",
             delivery_charge: '0',
@@ -60,6 +65,7 @@ class UserList extends React.Component{
 
     componentWillUnmount(){
         window.removeEventListener('tenant-data-changed', this.handleTenantDataChanged);
+        clearTimeout(this.undoTimer);
     }
 
     handleTenantDataChanged=()=>{
@@ -94,7 +100,9 @@ class UserList extends React.Component{
          }
 
          this.setState({filterError: ''});
-         Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {from_date, to_date}})
+         Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {
+             params: {from_date, to_date, include_cancelled: 1},
+         })
              .then(response=>{
                  if (this.state.from_date === from_date && this.state.to_date === to_date) {
                      this.setState({dataTable: response.data});
@@ -158,7 +166,7 @@ class UserList extends React.Component{
                          this.resetForm();
                          this.handleClose();
                          cogoToast.success('Order placed successfully');
-                         this.componentDidMount();
+                         this.loadOrdersByDateRange();
 
                     }
                     else{
@@ -192,7 +200,7 @@ class UserList extends React.Component{
                     {
                          this.handleClose();
                          cogoToast.success('Meal order updated successfully');
-                         this.componentDidMount();
+                         this.loadOrdersByDateRange();
 
                     }
                     else{
@@ -217,7 +225,26 @@ class UserList extends React.Component{
      }
     }
     resetForm=()=>{
-        this.setState({ lunch : '1', dinner : '1', yes : false, no : true, notes: '', delivery_charge: '0', existingOrderIsParcel: false, btnText : 'Save Order', modalTitle : 'Order Meal', editID : '', deleteID : '', errors: {}, formError: '', saving: false});
+        this.setState({
+            lunch: '1',
+            dinner: '1',
+            yes: false,
+            no: true,
+            notes: '',
+            delivery_charge: '0',
+            existingOrderIsParcel: false,
+            btnText: 'Save Order',
+            modalTitle: 'Order Meal',
+            editID: '',
+            deleteID: '',
+            loadingOrder: false,
+            lunchEditable: false,
+            dinnerEditable: false,
+            detailsEditable: false,
+            errors: {},
+            formError: '',
+            saving: false,
+        });
     }
 
     handleClose=()=>{
@@ -230,43 +257,38 @@ class UserList extends React.Component{
         this.setState({ show:true});
     }
 
-    deleteIconOnClick=(id)=>{
-                 localStorage.setItem('deleted_order_id', id);
-                 const {token_no} = this.state;
-                 Axios.get(API.DeleteTodayOrder + id)
-                 .then(response=>{
-                    if(response.status == 200)
-                    {
-                         this.setState({dataTable : [], undoBtn : ''});
-                         setTimeout(()=>{
-                             this.setState({undoBtn : 'd-none'});
-                             localStorage.removeItem('deleted_order_id');
-                             this.componentDidMount();
-                         },4000);
-                    }
-                    else{
-                         cogoToast.error('Something went wrong!');
-                    }
-                     
-                 })
-                 .catch(error=>{
-                     cogoToast.error('Something went wrong!');
-                 })
-            }
+    cancelOrderOnClick=(id)=>{
+        Axios.get(API.DeleteTodayOrder + id)
+            .then(()=>{
+                clearTimeout(this.undoTimer);
+                this.setState({undoOrderId: id, undoBtn: ''});
+                this.loadOrdersByDateRange();
+                cogoToast.success('Meal order cancelled');
+                this.undoTimer = setTimeout(()=>{
+                    this.setState({undoBtn: 'd-none', undoOrderId: ''});
+                }, 4000);
+            })
+            .catch(error=>{
+                this.loadOrdersByDateRange();
+                cogoToast.error(getFormError(error, 'Unable to cancel this meal order.'));
+            });
+    }
 
 
     restoreOrder=()=>{
-        const order_id = localStorage.getItem('deleted_order_id');
-        Axios.get(API.RestoreTodayOrder + order_id)
-                 .then(response=>{
-                         //this.setState({undoBtn : 'd-none', isDisabled : true});
-                         // localStorage.removeItem('deleted_order_id');
-                         this.componentDidMount();
-                        cogoToast.success('Order restored successfully');
-                 })
-                 .catch(error=>{
-                    cogoToast.error('Something went wrong!');
-                 })
+        const {undoOrderId} = this.state;
+        if (!undoOrderId) return;
+        Axios.get(API.RestoreTodayOrder + undoOrderId)
+            .then(()=>{
+                clearTimeout(this.undoTimer);
+                this.setState({undoBtn: 'd-none', undoOrderId: ''});
+                this.loadOrdersByDateRange();
+                cogoToast.success('Order restored successfully');
+            })
+            .catch(error=>{
+                this.loadOrdersByDateRange();
+                cogoToast.error(getFormError(error, 'Unable to restore this meal order.'));
+            });
     }
 
     parcelStatus=(status)=>{
@@ -282,7 +304,13 @@ class UserList extends React.Component{
 
     editIconOnClick=(order)=>{
        this.handleOpen();
-       this.setState({editID:order.id, meal_given_date: order.meal_given_date, modalTitle : 'Update Meal Order', btnText : 'Update Order'})
+       this.setState({
+           editID: order.id,
+           meal_given_date: order.meal_given_date,
+           modalTitle: 'Update Meal Order',
+           btnText: 'Update Order',
+           loadingOrder: true,
+       });
        const{user_id, token_no} = this.state;
        Axios.get(API.GetTodayOrderInfo + "/" + user_id + "/" + token_no, {params: {date: order.meal_given_date}})
                  .then(response=>{
@@ -302,10 +330,14 @@ class UserList extends React.Component{
                          this.setState({
                             lunch: order.lunch,
                             dinner: order.dinner,
-                            notes : order.notes,
+                            notes : order.notes || '',
                             delivery_charge: String(order.delivery_charge ?? 0),
                             existingOrderIsParcel: order.is_parcel === 'Yes',
                             meal_given_date: order.meal_given_date,
+                            lunchEditable: Boolean(order.lunch_editable),
+                            dinnerEditable: Boolean(order.dinner_editable),
+                            detailsEditable: Boolean(order.details_editable),
+                            loadingOrder: false,
                         })
                  })
                  .catch(error=>{
@@ -374,20 +406,33 @@ class UserList extends React.Component{
                 name: 'Action',
                 selector: 'id',
                 sortable: false,
-                width: '104px',
-                minWidth: '104px',
-                cell: row => row.status === 'Pending' && row.meal_given_date >= getNextMealDate() ? (
+                width: '145px',
+                minWidth: '145px',
+                cell: row => row.status === 'Cancelled' ? (
+                    <span className="text-muted">Cancelled</span>
+                ) : row.status === 'Pending' ? (
                     <div className="table-action-group">
-                        <button type="button" onClick={this.editIconOnClick.bind(this,row)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
-                            <i className="fa fa-edit"/>
-                        </button>
-                        <button type="button" onClick={async()=>{
-                            if(await confirmAction({title: 'Delete this order?', text: 'This action cannot be undone.', confirmButtonText: 'Delete order'})) {
-                                this.deleteIconOnClick(row.id);
-                            }
-                        }} className="table-action-button table-action-danger" title="Delete meal order" aria-label="Delete meal order">
-                            <i className="fa fa-trash-alt"/>
-                        </button>
+                        {row.order_editable && (
+                            <button type="button" onClick={this.editIconOnClick.bind(this,row)} className="table-action-button table-action-success" title="Edit meal order" aria-label="Edit meal order">
+                                <i className="fa fa-edit"/>
+                            </button>
+                        )}
+                        {row.cancel_editable && (
+                            <button type="button" onClick={async()=>{
+                                if(await confirmAction({
+                                    title: 'Cancel this meal order?',
+                                    text: 'The cancelled order will remain in your history. You can place another order for this date.',
+                                    confirmButtonText: 'Cancel order',
+                                })) {
+                                    this.cancelOrderOnClick(row.id);
+                                }
+                            }} className="table-action-button table-action-danger" title="Cancel meal order" aria-label="Cancel meal order">
+                                <i className="fa fa-trash-alt"/>
+                            </button>
+                        )}
+                        {!row.order_editable && !row.cancel_editable && (
+                            <span className="text-muted" title="The meal editing deadline has passed">Deadline passed</span>
+                        )}
                     </div>
                 ) : <span className="text-muted">—</span>
             },
@@ -396,8 +441,13 @@ class UserList extends React.Component{
  		<Fragment>
  			 <div className="container-fluid mt-3 animated zoomIn">
                                             <h3 className="text-danger text-center">Place Meal Order</h3><br/>
-                                           <p className= {undoBtn + " text-center text-success"} > <strong>Order has been deleted!</strong> <span className="text-danger" onClick={this.restoreOrder} style={{cursor:'pointer'}}>Undo</span></p>
+                                           <p className={undoBtn + " text-center text-success"} role="status">
+                                               <strong>Order cancelled.</strong> <button type="button" className="btn btn-link btn-sm" onClick={this.restoreOrder}>Undo</button>
+                                           </p>
                                             <center><button onClick={this.handleOpen} className="btn btn-info">Order Meal</button></center>
+                                            <p className="text-center text-muted small mt-2">
+                                                Lunch and dinner changes close at their configured times on the day before the meal date.
+                                            </p>
                                             <hr className="bg-secondary"/>
                                             <div className="report-date-filters">
                                                 <label>From <input value={from_date} onChange={(event)=>this.handleOrderDateFilterChange('from_date', event.target.value)} className="form-control form-control-sm" type="date"/></label>
@@ -443,6 +493,7 @@ class UserList extends React.Component{
                                     label="lunch"
                                     value={lunch}
                                     invalid={Boolean(this.state.errors.lunch)}
+                                    disabled={this.state.loadingOrder || (Boolean(editID) && !this.state.lunchEditable)}
                                     onChange={(value) => this.setState({
                                         lunch: value,
                                         errors: {...this.state.errors, lunch: '', meal: ''},
@@ -450,6 +501,7 @@ class UserList extends React.Component{
                                     })}
                                 />
                                 {this.state.errors.lunch && <p id="member-order-lunch-error" className="field-error" role="alert">{this.state.errors.lunch}</p>}
+                                {editID && !this.state.lunchEditable && <p className="text-muted small">Lunch editing deadline has passed.</p>}
                             </div>
                             <div className="meal-quantity-field">
                                 <label className="form-label" htmlFor="member-order-dinner">Dinner</label>
@@ -458,6 +510,7 @@ class UserList extends React.Component{
                                     label="dinner"
                                     value={dinner}
                                     invalid={Boolean(this.state.errors.dinner)}
+                                    disabled={this.state.loadingOrder || (Boolean(editID) && !this.state.dinnerEditable)}
                                     onChange={(value) => this.setState({
                                         dinner: value,
                                         errors: {...this.state.errors, dinner: '', meal: ''},
@@ -465,13 +518,14 @@ class UserList extends React.Component{
                                     })}
                                 />
                                 {this.state.errors.dinner && <p id="member-order-dinner-error" className="field-error" role="alert">{this.state.errors.dinner}</p>}
+                                {editID && !this.state.dinnerEditable && <p className="text-muted small">Dinner editing deadline has passed.</p>}
                             </div>
                         </div>
                         {this.state.errors.meal && <p className="field-error" role="alert">{this.state.errors.meal}</p>}
                         <br/>
                         <label className="form-label"><b>Do you want to take home delivery?</b></label><br/>
-                        <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('Yes')} checked={yes}/> Yes</label><br/>
-                        <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('No')} checked={no}/> No</label><br/>
+                        <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('Yes')} checked={yes} disabled={Boolean(editID) && !this.state.detailsEditable}/> Yes</label><br/>
+                        <label><input type="radio" name="parcel" onClick={(e)=>this.parcelStatus('No')} checked={no} disabled={Boolean(editID) && !this.state.detailsEditable}/> No</label><br/>
                         {yes && (
                             <p className="mt-1 mb-3 text-muted" role={this.state.deliveryConfigError ? 'alert' : 'status'}>
                                 {editID && this.state.existingOrderIsParcel
@@ -482,7 +536,8 @@ class UserList extends React.Component{
                             </p>
                         )}
                         <label className="form-label"><b>Add Notes (If Any)</b></label><br/>
-                        <textarea className={`form-control form-control-sm ${this.state.errors.notes ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.notes)} onChange={(e)=> {this.setState({notes:e.target.value, errors: {...this.state.errors, notes: ''}, formError: ''})}} value={notes} placeholder="Enter your notes.."/>
+                        <textarea className={`form-control form-control-sm ${this.state.errors.notes ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.notes)} onChange={(e)=> {this.setState({notes:e.target.value, errors: {...this.state.errors, notes: ''}, formError: ''})}} value={notes} placeholder="Enter your notes.." disabled={Boolean(editID) && !this.state.detailsEditable}/>
+                        {editID && !this.state.detailsEditable && <p className="text-muted small">Delivery details and notes are locked after the first meal cutoff.</p>}
                         {this.state.errors.notes && <p className="field-error" role="alert">{this.state.errors.notes}</p>}
                         {this.state.formError && <p className="field-error" role="alert">{this.state.formError}</p>}
                     </Modal.Body>
@@ -490,8 +545,16 @@ class UserList extends React.Component{
                         <Button className="btn-sm btn-danger" onClick={this.handleClose}>
                             Close
                         </Button>
-                        <button className="btn btn-sm btn-success" onClick={this.onSubmitHandler} disabled={this.state.saving}>
-                            {this.state.saving ? 'Saving...' : btnText}
+                        <button
+                            className="btn btn-sm btn-success"
+                            onClick={this.onSubmitHandler}
+                            disabled={
+                                this.state.saving
+                                || this.state.loadingOrder
+                                || (Boolean(editID) && !this.state.lunchEditable && !this.state.dinnerEditable && !this.state.detailsEditable)
+                            }
+                        >
+                            {this.state.loadingOrder ? 'Loading order...' : this.state.saving ? 'Saving...' : btnText}
                         </button>
                     </Modal.Footer>
                 </Modal>

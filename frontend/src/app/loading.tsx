@@ -1,5 +1,5 @@
 import LoadingScreen from '../components/LoadingScreen';
 
 export default function Loading() {
-  return <LoadingScreen label="Loading your page" />;
+  return <LoadingScreen />;
 }

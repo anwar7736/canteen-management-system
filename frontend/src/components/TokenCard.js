@@ -7,7 +7,7 @@ export default function TokenCard({shopName, name, tokenNo, email, phone, regDat
                 <div className="token-card-mark" aria-hidden="true">C</div>
                 <div>
                     <p className="token-card-eyebrow">Canteen member</p>
-                    <h2>{shopName || 'CanteenOS'}</h2>
+                    <h2>{shopName || 'Smart CanteenAI'}</h2>
                 </div>
             </header>
 

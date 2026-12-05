@@ -4,12 +4,12 @@ import type { MetadataRoute } from 'next';
 export async function GET() {
   const manifest: MetadataRoute.Manifest = createPanelManifest({
     id: '/platform/platform-admin-app',
-    name: 'CanteenOS Platform Admin',
-    shortName: 'Platform Admin',
+    name: 'Smart CanteenAI Platform Admin',
+    shortName: 'Smart CanteenAI',
     startUrl: '/platform/',
     scope: '/platform/',
     manifestUrl: '/platform/manifest.webmanifest',
-    description: 'CanteenOS platform administration panel.',
+    description: 'Smart CanteenAI platform administration panel.',
     themeColor: '#0f172a',
   });
 

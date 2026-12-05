@@ -37,7 +37,6 @@ class PlatformPlanManagementTest extends TestCase
     {
         $created = $this->postJson('/api/platform/plans', [
             'name' => 'Growth Plan',
-            'slug' => 'growth-plan',
             'price' => 1200,
             'currency' => 'BDT',
             'interval' => 'monthly',
@@ -48,13 +47,26 @@ class PlatformPlanManagementTest extends TestCase
         ])
             ->assertCreated()
             ->assertJsonPath('name', 'Growth Plan')
+            ->assertJsonPath('slug', 'growth-plan')
             ->assertJsonPath('active', true)
             ->assertJsonPath('max_members', 250);
         $planId = $created->json('id');
 
+        $this->postJson('/api/platform/plans', [
+            'name' => 'Growth Plan',
+            'price' => 1200,
+            'currency' => 'BDT',
+            'interval' => 'monthly',
+            'trial_days' => 14,
+            'max_members' => 250,
+            'features' => ['member_management', 'reports'],
+            'active' => true,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('slug', 'growth-plan-2');
+
         $this->putJson("/api/platform/plans/{$planId}", [
             'name' => 'Growth Plus',
-            'slug' => 'growth-plus',
             'price' => 1500,
             'currency' => 'BDT',
             'interval' => 'yearly',

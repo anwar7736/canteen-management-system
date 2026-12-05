@@ -424,7 +424,7 @@ class CustomerPage extends Component {
                     </Modal>
                      <div className={token_view + " customer-token-print"}>
                         <TokenCard
-                            shopName={localStorage.getItem('shop_name') || 'CanteenOS'}
+                            shopName={localStorage.getItem('shop_name') || 'Smart CanteenAI'}
                             name={name}
                             tokenNo={token_no}
                             email={email}

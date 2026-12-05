@@ -24,7 +24,6 @@ class SendNotification extends React.Component{
 		allChecked : true,
 		redirectStatus : false,
 		name : '',
-		author_id : '',
 		author_name  : '',
 		msg_title : '',
 		msg_body : '',
@@ -53,7 +52,7 @@ class SendNotification extends React.Component{
             this.setState({redirectStatus: true});
         }
         else{
-        	this.setState({author_id: id, sender_email:email, sender_mobile:phone});
+			this.setState({sender_email:email, sender_mobile:phone});
         }
 
         if (id) this.filterByDate();
@@ -86,10 +85,9 @@ class SendNotification extends React.Component{
 
 	SendMessage=(e)=>{
 		e.preventDefault();
-		const {author_id, author_name, msg_title, msg_body} = this.state;
+		const {msg_title, msg_body} = this.state;
 
 		const errors = {};
-		if (!author_name.trim()) errors.author_name = 'Enter your name.';
 		if (!msg_title.trim()) errors.msg_title = 'Enter a message title.';
 		if (!hasRichTextContent(msg_body)) errors.msg_body = 'Enter your message.';
 		this.setState({errors, formError: ''});
@@ -97,21 +95,14 @@ class SendNotification extends React.Component{
 
 			this.setState({submitBtn : 'Submitting...', isDisabled : true});
 			let MyForm = new FormData();
-			MyForm.append('author_id', author_id);
-			MyForm.append('author_role', 'admin');
-			MyForm.append('author_name', author_name);
 			MyForm.append('msg_title', msg_title);
 			MyForm.append('msg_body', msg_body);
 			Axios.post(API.SendMessage, MyForm)
 	                 .then(response=>{
-	                   if(response.status===200)
+	                   if(response.status === 200 && response.data === 1)
 	                   {
 	                   		cogoToast.success('Message has been sent.');
-							   this.setState({
-								submitBtn : 'Submit', 
-								isDisabled : false, 
-							});
-							this.clearForm();
+							this.closeSendModal();
 							   this.filterByDate();
 	                   }
 	                   else
@@ -165,7 +156,7 @@ class SendNotification extends React.Component{
 			 		if(res.status === 200 && res.data === 1)
 			 		{
 			 			cogoToast.success('Message has been sent...');
-			 			this.clearForm();
+						this.closeSendModal();
 						this.filterByDate();
 			 		}
 			 		else {
@@ -399,11 +390,6 @@ EditNotification=()=>{
 			  <h5><center>Notification Send via Database</center></h5>
 			 <hr/>
 			   <form method="POST" onSubmit={this.SendMessage}>
-			      <div className="form-group">
-			        <label htmlFor="database-author">Your Name :</label>
-			        <input type="text" className={`form-control ${this.state.errors.author_name ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.author_name)} value={author_name} onChange={(e)=>this.setState({author_name:e.target.value, errors: {...this.state.errors, author_name: ''}, formError: ''})} placeholder="Enter your name..." id="database-author"/>
-					{this.state.errors.author_name && <p className="field-error" role="alert">{this.state.errors.author_name}</p>}
-			      </div>
 			      <div className="form-group">
 			        <label htmlFor="database-title">Message Title :</label>
 			        <input type="text" className={`form-control ${this.state.errors.msg_title ? 'is-invalid' : ''}`} aria-invalid={Boolean(this.state.errors.msg_title)} value={msg_title} onChange={(e)=>this.setState({msg_title:e.target.value, errors: {...this.state.errors, msg_title: ''}, formError: ''})} placeholder="Enter message title..." id="database-title"/>

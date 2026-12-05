@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\DailyBazarCost;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class DailyBazarCostController extends Controller
 {
@@ -44,11 +45,12 @@ class DailyBazarCostController extends Controller
     public function AddDailyBazarCost(Request $request)
     {
         $validated = $request->validate([
+            'date' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'name' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999.99'],
         ]);
 
-        $date = now('Asia/Dhaka')->toDateString();
+        $date = $validated['date'] ?? now('Asia/Dhaka')->toDateString();
         $cost = DailyBazarCost::query()->where('date', $date)->first()
             ?? new DailyBazarCost(['date' => $date]);
         $this->fillDateParts($cost, $date);
@@ -66,6 +68,7 @@ class DailyBazarCostController extends Controller
     {
         $validated = $request->validate([
             'cost_id' => ['required', 'integer'],
+            'date' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'name' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999.99'],
         ]);
@@ -77,10 +80,25 @@ class DailyBazarCostController extends Controller
             return 0;
         }
 
-        $cost->update([
+        $date = $validated['date'] ?? $cost->date;
+        if (!$this->isCurrentMonth($date)) {
+            throw ValidationException::withMessages([
+                'date' => 'The bazar date must stay within the current month when editing.',
+            ]);
+        }
+
+        if ($date !== $cost->date && DailyBazarCost::query()->where('date', $date)->exists()) {
+            throw ValidationException::withMessages([
+                'date' => 'A bazar cost already exists for that date.',
+            ]);
+        }
+
+        $this->fillDateParts($cost, $date);
+        $cost->fill([
             'name' => $validated['name'],
             'amount' => $validated['amount'],
         ]);
+        $cost->save();
 
         return 1;
     }

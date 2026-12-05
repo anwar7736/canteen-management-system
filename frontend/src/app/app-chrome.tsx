@@ -58,7 +58,7 @@ function getPanelApp(pathname: string): PanelApp | null {
       id: 'canteen-admin',
       manifestId: '/admin/admin-app',
       installLabel: 'Install App',
-      installedLabel: 'Canteen admin app is installed.',
+      installedLabel: 'Smart CanteenAI admin app is installed.',
     };
   }
 

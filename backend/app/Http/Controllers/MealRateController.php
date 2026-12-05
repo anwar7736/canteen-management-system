@@ -17,8 +17,8 @@ class MealRateController extends Controller
     {
         $validated = $req->validate([
             'id' => ['required', 'integer'],
-            'lunch_expiry_time' => ['required', 'string', 'max:255'],
-            'dinner_expiry_time' => ['required', 'string', 'max:255'],
+            'lunch_expiry_time' => ['required', 'date_format:H:i'],
+            'dinner_expiry_time' => ['required', 'date_format:H:i'],
             'lunch_rate' => ['required', 'integer', 'min:0'],
             'lunch_rate_bangla' => ['nullable', 'string'],
             'dinner_rate' => ['required', 'integer', 'min:0'],

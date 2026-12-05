@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class PlatformAdminController extends Controller
@@ -345,7 +346,6 @@ class PlatformAdminController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'slug' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('subscription_plans', 'slug')->ignore($plan?->getKey())],
             'price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'currency' => ['required', Rule::in(['BDT'])],
             'interval' => ['required', Rule::in(['monthly', 'yearly'])],
@@ -356,9 +356,38 @@ class PlatformAdminController extends Controller
         ]);
 
         $plan ??= new SubscriptionPlan();
+        $validated['slug'] = $this->generatePlanSlug(
+            $validated['name'],
+            $plan->exists ? (int) $plan->getKey() : null
+        );
         $plan->fill($validated)->save();
 
         return response()->json($plan->fresh(), $plan->wasRecentlyCreated ? 201 : 200);
+    }
+
+    private function generatePlanSlug(string $name, ?int $ignorePlanId = null): string
+    {
+        $base = trim(substr(Str::slug($name), 0, 80), '-');
+        if ($base === '') {
+            $base = 'plan';
+        }
+
+        $slug = $base;
+        $suffix = 2;
+        while (true) {
+            $query = SubscriptionPlan::query()->where('slug', $slug);
+            if ($ignorePlanId !== null) {
+                $query->where('id', '<>', $ignorePlanId);
+            }
+            if (!$query->exists()) {
+                break;
+            }
+
+            $suffixText = '-'.$suffix++;
+            $slug = rtrim(substr($base, 0, 80 - strlen($suffixText)), '-').$suffixText;
+        }
+
+        return $slug;
     }
 
     public function deletePlan(SubscriptionPlan $plan): JsonResponse

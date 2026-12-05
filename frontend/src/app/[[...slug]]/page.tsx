@@ -11,11 +11,11 @@ export async function generateMetadata({
   if (slug?.[0] === 'admin') {
     return {
       manifest: '/admin/manifest.webmanifest',
-      applicationName: 'Canteen Admin',
+      applicationName: 'Smart CanteenAI Admin',
       appleWebApp: {
         capable: true,
         statusBarStyle: 'default',
-        title: 'Canteen Admin',
+        title: 'Smart CanteenAI Admin',
       },
     };
   }

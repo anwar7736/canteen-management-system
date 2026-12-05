@@ -414,7 +414,7 @@ export default function PlatformSupport() {
   const messages = activeConversation?.messages || [];
 
   return (
-    <section className="platform-page">
+    <section className="platform-page platform-support-page">
       <div>
         <div className="support-chat-page platform-support-chat-page">
           <header className="support-chat-heading">

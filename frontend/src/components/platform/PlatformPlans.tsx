@@ -28,7 +28,6 @@ type Plan = {
 
 type PlanDraft = {
   name: string;
-  slug: string;
   price: string;
   interval: 'monthly' | 'yearly';
   trial_days: string;
@@ -37,9 +36,10 @@ type PlanDraft = {
   active: boolean;
 };
 
+type PlanFieldErrors = Partial<Record<keyof PlanDraft, string>>;
+
 const EMPTY_DRAFT: PlanDraft = {
   name: '',
-  slug: '',
   price: '',
   interval: 'monthly',
   trial_days: '0',
@@ -47,6 +47,22 @@ const EMPTY_DRAFT: PlanDraft = {
   features: '',
   active: true,
 };
+
+const PLAN_FORM_FIELDS = new Set<keyof PlanDraft>([
+  'name',
+  'price',
+  'interval',
+  'trial_days',
+  'max_members',
+  'features',
+]);
+
+class PlanRequestError extends Error {
+  constructor(message: string, readonly fieldErrors: PlanFieldErrors) {
+    super(message);
+    this.name = 'PlanRequestError';
+  }
+}
 
 function isPlan(value: unknown): value is Plan {
   if (!value || typeof value !== 'object') return false;
@@ -75,6 +91,33 @@ function getResponseError(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+function getResponseFieldErrors(payload: unknown): PlanFieldErrors {
+  if (!payload || typeof payload !== 'object') return {};
+  const errors = (payload as Record<string, unknown>).errors;
+  if (!errors || typeof errors !== 'object') return {};
+
+  const fieldErrors: PlanFieldErrors = {};
+  for (const [rawField, messages] of Object.entries(errors)) {
+    const field = rawField.split('.')[0] as keyof PlanDraft;
+    if (PLAN_FORM_FIELDS.has(field) && Array.isArray(messages) && typeof messages[0] === 'string') {
+      fieldErrors[field] = messages[0];
+    }
+  }
+  return fieldErrors;
+}
+
+function getNativeFieldErrors(form: HTMLFormElement): PlanFieldErrors {
+  const errors: PlanFieldErrors = {};
+  const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]');
+  fields.forEach((field) => {
+    const name = field.name as keyof PlanDraft;
+    if (PLAN_FORM_FIELDS.has(name) && !field.validity.valid) {
+      errors[name] = field.validationMessage;
+    }
+  });
+  return errors;
+}
+
 async function readResponse(response: Response, fallback: string): Promise<unknown> {
   let payload: unknown;
   try {
@@ -82,14 +125,15 @@ async function readResponse(response: Response, fallback: string): Promise<unkno
   } catch {
     throw new Error(response.ok ? 'The subscription plan response was invalid.' : `${fallback} (${response.status}).`);
   }
-  if (!response.ok) throw new Error(getResponseError(payload, fallback));
+  if (!response.ok) {
+    throw new PlanRequestError(getResponseError(payload, fallback), getResponseFieldErrors(payload));
+  }
   return payload;
 }
 
 function toDraft(plan: Plan): PlanDraft {
   return {
     name: plan.name,
-    slug: plan.slug,
     price: String(plan.price),
     interval: plan.interval,
     trial_days: String(plan.trial_days),
@@ -110,6 +154,7 @@ export default function PlatformPlans() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
   const [draft, setDraft] = useState<PlanDraft>(EMPTY_DRAFT);
+  const [fieldErrors, setFieldErrors] = useState<PlanFieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [pendingPlanId, setPendingPlanId] = useState<number | null>(null);
 
@@ -137,6 +182,7 @@ export default function PlatformPlans() {
 
   function openCreateForm() {
     setDraft(EMPTY_DRAFT);
+    setFieldErrors({});
     setEditingPlanId(null);
     setEditorOpen(true);
     setError('');
@@ -144,6 +190,7 @@ export default function PlatformPlans() {
 
   function openEditForm(plan: Plan) {
     setDraft(toDraft(plan));
+    setFieldErrors({});
     setEditingPlanId(plan.id);
     setEditorOpen(true);
     setError('');
@@ -153,15 +200,33 @@ export default function PlatformPlans() {
     setEditorOpen(false);
     setEditingPlanId(null);
     setDraft(EMPTY_DRAFT);
+    setFieldErrors({});
+  }
+
+  function updateDraftField<Key extends keyof PlanDraft>(key: Key, value: PlanDraft[Key]) {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
   }
 
   async function savePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const nextFieldErrors = getNativeFieldErrors(event.currentTarget);
+    if (!draft.name.trim()) nextFieldErrors.name = 'Please enter a plan name.';
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError('');
+      return;
+    }
+
+    setFieldErrors({});
     setSaving(true);
     setError('');
     const payload = {
       name: draft.name.trim(),
-      slug: draft.slug.trim(),
       price: Number(draft.price),
       currency: 'BDT',
       interval: draft.interval,
@@ -188,7 +253,11 @@ export default function PlatformPlans() {
         : current.map((plan) => plan.id === result.id ? result : plan)));
       closeForm();
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : 'Could not save subscription plan.');
+      if (reason instanceof PlanRequestError && Object.keys(reason.fieldErrors).length > 0) {
+        setFieldErrors(reason.fieldErrors);
+      } else {
+        setError(reason instanceof Error ? reason.message : 'Could not save subscription plan.');
+      }
     } finally {
       setSaving(false);
     }
@@ -213,7 +282,6 @@ export default function PlatformPlans() {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           name: plan.name,
-          slug: plan.slug,
           price: Number(plan.price),
           currency: plan.currency,
           interval: plan.interval,
@@ -279,7 +347,7 @@ export default function PlatformPlans() {
         {error && <p className="mb-5 rounded-xl bg-red-950 px-4 py-3 text-red-200" role="alert">{error}</p>}
 
         {editorOpen && (
-          <form className="mb-6 rounded-2xl border border-slate-200 p-5" onSubmit={savePlan}>
+          <form className="mb-6 rounded-2xl border border-slate-200 p-5" noValidate onSubmit={savePlan}>
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="m-0 text-lg font-extrabold">{editingPlanId === null ? 'Create plan' : 'Edit plan'}</h2>
               <button
@@ -295,103 +363,125 @@ export default function PlatformPlans() {
               <label className="block text-sm font-bold text-slate-600">
                 Plan name
                 <input
-                  className="platform-filter mt-1 w-full"
+                  id="plan-name"
+                  name="name"
+                  className={`platform-filter mt-1 w-full${fieldErrors.name ? ' is-invalid' : ''}`}
                   value={draft.name}
-                  onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                  onChange={(event) => updateDraftField('name', event.target.value)}
                   maxLength={100}
                   required
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={fieldErrors.name ? 'plan-name-error' : undefined}
                 />
-              </label>
-              <label className="block text-sm font-bold text-slate-600">
-                Slug
-                <input
-                  className="platform-filter mt-1 w-full"
-                  value={draft.slug}
-                  onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value.toLowerCase() }))}
-                  maxLength={80}
-                  pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                  required
-                />
+                {fieldErrors.name && <span className="field-error" id="plan-name-error" role="alert">{fieldErrors.name}</span>}
               </label>
               <label className="block text-sm font-bold text-slate-600">
                 Price (BDT)
                 <input
-                  className="platform-filter mt-1 w-full"
+                  id="plan-price"
+                  name="price"
+                  className={`platform-filter mt-1 w-full${fieldErrors.price ? ' is-invalid' : ''}`}
                   type="number"
                   min="0"
                   max="99999999.99"
                   step="0.01"
                   value={draft.price}
-                  onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))}
+                  onChange={(event) => updateDraftField('price', event.target.value)}
                   required
+                  aria-invalid={Boolean(fieldErrors.price)}
+                  aria-describedby={fieldErrors.price ? 'plan-price-error' : undefined}
                 />
+                {fieldErrors.price && <span className="field-error" id="plan-price-error" role="alert">{fieldErrors.price}</span>}
               </label>
               <label className="block text-sm font-bold text-slate-600">
                 Billing interval
                 <select
-                  className="platform-filter mt-1 w-full"
+                  id="plan-interval"
+                  name="interval"
+                  className={`platform-filter mt-1 w-full${fieldErrors.interval ? ' is-invalid' : ''}`}
                   value={draft.interval}
-                  onChange={(event) => setDraft((current) => ({
-                    ...current,
-                    interval: event.target.value as PlanDraft['interval'],
-                  }))}
+                  onChange={(event) => updateDraftField('interval', event.target.value as PlanDraft['interval'])}
+                  required
+                  aria-invalid={Boolean(fieldErrors.interval)}
+                  aria-describedby={fieldErrors.interval ? 'plan-interval-error' : undefined}
                 >
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
                 </select>
+                {fieldErrors.interval && <span className="field-error" id="plan-interval-error" role="alert">{fieldErrors.interval}</span>}
               </label>
               <label className="block text-sm font-bold text-slate-600">
                 Trial days
                 <input
-                  className="platform-filter mt-1 w-full"
+                  id="plan-trial-days"
+                  name="trial_days"
                   type="number"
                   min="0"
                   max="90"
                   step="1"
                   value={draft.trial_days}
-                  onChange={(event) => setDraft((current) => ({ ...current, trial_days: event.target.value }))}
+                  onChange={(event) => updateDraftField('trial_days', event.target.value)}
                   required
+                  className={`platform-filter mt-1 w-full${fieldErrors.trial_days ? ' is-invalid' : ''}`}
+                  aria-invalid={Boolean(fieldErrors.trial_days)}
+                  aria-describedby={fieldErrors.trial_days ? 'plan-trial-days-error' : undefined}
                 />
+                {fieldErrors.trial_days && <span className="field-error" id="plan-trial-days-error" role="alert">{fieldErrors.trial_days}</span>}
               </label>
               <label className="block text-sm font-bold text-slate-600">
                 Maximum members
                 <input
-                  className="platform-filter mt-1 w-full"
+                  id="plan-max-members"
+                  name="max_members"
                   type="number"
                   min="1"
                   max="1000000"
                   step="1"
                   value={draft.max_members}
-                  onChange={(event) => setDraft((current) => ({ ...current, max_members: event.target.value }))}
+                  onChange={(event) => updateDraftField('max_members', event.target.value)}
                   placeholder="Unlimited"
+                  className={`platform-filter mt-1 w-full${fieldErrors.max_members ? ' is-invalid' : ''}`}
+                  aria-invalid={Boolean(fieldErrors.max_members)}
+                  aria-describedby={fieldErrors.max_members ? 'plan-max-members-error' : undefined}
                 />
+                {fieldErrors.max_members && <span className="field-error" id="plan-max-members-error" role="alert">{fieldErrors.max_members}</span>}
               </label>
               <label className="block text-sm font-bold text-slate-600 sm:col-span-2 lg:col-span-3">
                 Features (comma-separated)
                 <textarea
-                  className="platform-filter mt-1 w-full"
+                  id="plan-features"
+                  name="features"
+                  className={`platform-filter mt-1 w-full${fieldErrors.features ? ' is-invalid' : ''}`}
                   style={{ minHeight: 88 }}
                   value={draft.features}
-                  onChange={(event) => setDraft((current) => ({ ...current, features: event.target.value }))}
+                  onChange={(event) => updateDraftField('features', event.target.value)}
                   placeholder="member_management, meal_orders, reports"
+                  aria-invalid={Boolean(fieldErrors.features)}
+                  aria-describedby={fieldErrors.features ? 'plan-features-error' : undefined}
                 />
+                {fieldErrors.features && <span className="field-error" id="plan-features-error" role="alert">{fieldErrors.features}</span>}
               </label>
             </div>
             <label className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-slate-600">
               <input
                 type="checkbox"
                 checked={draft.active}
-                onChange={(event) => setDraft((current) => ({ ...current, active: event.target.checked }))}
+                onChange={(event) => updateDraftField('active', event.target.checked)}
               />
               Active and available for new subscriptions
             </label>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button type="button" className="platform-filter font-bold" onClick={closeForm} disabled={saving}>
+            <div className="platform-plan-form-actions">
+              <button
+                type="button"
+                className="box-border inline-flex h-10 min-h-0 items-center justify-center rounded-xl border border-slate-200 px-4 py-0 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+                onClick={closeForm}
+                disabled={saving}
+              >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="platform-hero-action rounded-xl bg-emerald-700 px-4 py-3 font-bold text-white disabled:opacity-50"
+                className="platform-hero-action box-border inline-flex h-10 min-h-0 items-center justify-center rounded-xl bg-emerald-700 px-4 py-0 text-sm font-bold leading-none text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50"
                 disabled={saving}
               >
                 {saving ? 'Saving…' : editingPlanId === null ? 'Create plan' : 'Save changes'}

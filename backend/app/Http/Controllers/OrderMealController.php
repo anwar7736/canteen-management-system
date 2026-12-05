@@ -37,6 +37,67 @@ class OrderMealController extends Controller
         return (int) (TenantDeliverySetting::query()->value('default_charge') ?? 10);
     }
 
+    private function memberOrderPermissions(OrderMeal $order, ?MealRate $mealRate = null, bool $allowDeleted = false): array
+    {
+        $denied = [
+            'lunch_editable' => false,
+            'dinner_editable' => false,
+            'details_editable' => false,
+            'order_editable' => false,
+            'cancel_editable' => false,
+        ];
+        if (
+            $order->status !== 'Pending'
+            || ($order->trashed() && !$allowDeleted)
+            || (!$order->trashed() && $allowDeleted)
+        ) {
+            return $denied;
+        }
+
+        $mealRate = $mealRate ?? MealRate::first();
+        abort_unless(
+            $mealRate && $mealRate->lunch_expiry_time && $mealRate->dinner_expiry_time,
+            503,
+            'Meal deadlines are not configured.'
+        );
+
+        $mealDay = Carbon::parse($order->meal_given_date, 'Asia/Dhaka')->startOfDay();
+        $cutoffDay = $mealDay->copy()->subDay();
+        $lunchCutoff = $cutoffDay->copy()->setTimeFromTimeString($mealRate->lunch_expiry_time);
+        $dinnerCutoff = $cutoffDay->copy()->setTimeFromTimeString($mealRate->dinner_expiry_time);
+        $now = now('Asia/Dhaka');
+        $lunchEditable = $now->lt($lunchCutoff);
+        $dinnerEditable = $now->lt($dinnerCutoff);
+
+        $orderedMealCutoffs = [];
+        if ((int) $order->lunch > 0) {
+            $orderedMealCutoffs[] = $lunchCutoff;
+        }
+        if ((int) $order->dinner > 0) {
+            $orderedMealCutoffs[] = $dinnerCutoff;
+        }
+
+        $detailsEditable = count($orderedMealCutoffs) > 0;
+        $cancelEditable = count($orderedMealCutoffs) > 0;
+        foreach ($orderedMealCutoffs as $cutoff) {
+            if (!$now->lt($cutoff)) {
+                $cancelEditable = false;
+            }
+        }
+        if ($detailsEditable) {
+            usort($orderedMealCutoffs, fn (Carbon $left, Carbon $right) => $left->getTimestamp() <=> $right->getTimestamp());
+            $detailsEditable = $now->lt($orderedMealCutoffs[0]);
+        }
+
+        return [
+            'lunch_editable' => $lunchEditable,
+            'dinner_editable' => $dinnerEditable,
+            'details_editable' => $detailsEditable,
+            'order_editable' => $lunchEditable || $dinnerEditable || $detailsEditable,
+            'cancel_editable' => $cancelEditable,
+        ];
+    }
+
     public function CountSummary($token_no, ?string $date = null)
     {
         $now = $date ? Carbon::parse($date, 'Asia/Dhaka') : now('Asia/Dhaka');
@@ -271,6 +332,7 @@ class OrderMealController extends Controller
             ],
             'from_date' => ['sometimes', 'required_with:to_date', 'date_format:Y-m-d'],
             'to_date' => ['sometimes', 'required_with:from_date', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+            'include_cancelled' => ['sometimes', 'boolean'],
         ]);
         $user_id = $req->user_id;
         $token_no = $req->token_no;
@@ -285,7 +347,38 @@ class OrderMealController extends Controller
             $orders->where('meal_given_date', $meal_given_date);
         }
 
-        return $orders->orderByDesc('meal_given_date')->orderByDesc('id')->get();
+        if ($req->boolean('include_cancelled')) {
+            $orders->withTrashed();
+        }
+
+        $orders = $orders->orderByDesc('meal_given_date')->orderByDesc('id')->get();
+        $mealRate = $orders->contains(fn (OrderMeal $order) => !$order->trashed())
+            ? MealRate::first()
+            : null;
+        if ($orders->contains(fn (OrderMeal $order) => !$order->trashed())) {
+            abort_unless($mealRate, 503, 'Meal deadlines are not configured.');
+        }
+
+        return $orders->map(function (OrderMeal $order) use ($mealRate) {
+            if ($order->trashed()) {
+                $order->setAttribute('status', 'Cancelled');
+                $permissions = [
+                    'lunch_editable' => false,
+                    'dinner_editable' => false,
+                    'details_editable' => false,
+                    'order_editable' => false,
+                    'cancel_editable' => false,
+                ];
+            } else {
+                $permissions = $this->memberOrderPermissions($order, $mealRate);
+            }
+
+            foreach ($permissions as $key => $value) {
+                $order->setAttribute($key, $value);
+            }
+
+            return $order;
+        });
     }
     
     public function GetTodayOrderInfoByOrderId(Request $req)
@@ -377,6 +470,36 @@ class OrderMealController extends Controller
             throw ValidationException::withMessages([
                 'order_id' => 'Only pending meal orders can be edited.',
             ]);
+        }
+        if ($actor->role === 'user') {
+            $permissions = $this->memberOrderPermissions($ordered_meal);
+            if (!$permissions['order_editable']) {
+                throw ValidationException::withMessages([
+                    'order_id' => 'The meal order editing deadline has passed.',
+                ]);
+            }
+            if (!$permissions['lunch_editable'] && $lunch !== (int) $ordered_meal->lunch) {
+                throw ValidationException::withMessages([
+                    'lunch' => 'The lunch editing deadline has passed.',
+                ]);
+            }
+            if (!$permissions['dinner_editable'] && $dinner !== (int) $ordered_meal->dinner) {
+                throw ValidationException::withMessages([
+                    'dinner' => 'The dinner editing deadline has passed.',
+                ]);
+            }
+            $parcelChanged = $parcel !== ($ordered_meal->is_parcel === 'Yes');
+            $notesChanged = trim((string) $notes) !== trim((string) $ordered_meal->notes);
+            if (!$permissions['details_editable'] && ($parcelChanged || $notesChanged)) {
+                $errors = [];
+                if ($parcelChanged) {
+                    $errors['parcel'] = 'Delivery details can no longer be changed.';
+                }
+                if ($notesChanged) {
+                    $errors['notes'] = 'Order notes can no longer be changed.';
+                }
+                throw ValidationException::withMessages($errors);
+            }
         }
         $token_no = (string) $ordered_meal->token_no;
         $previousMealDate = $ordered_meal->meal_given_date;
@@ -498,12 +621,17 @@ class OrderMealController extends Controller
         $order = $orderQuery->firstOrFail();
         if ($order->status === 'Completed') {
             throw ValidationException::withMessages([
-                'order_id' => 'Completed meal orders cannot be deleted.',
+                'order_id' => 'Completed meal orders cannot be cancelled.',
             ]);
         }
         if ($actor->role === 'user' && $order->status !== 'Pending') {
             throw ValidationException::withMessages([
-                'order_id' => 'Only pending meal orders can be deleted.',
+                'order_id' => 'Only pending meal orders can be cancelled.',
+            ]);
+        }
+        if ($actor->role === 'user' && !$this->memberOrderPermissions($order)['cancel_editable']) {
+            throw ValidationException::withMessages([
+                'order_id' => 'The order cannot be cancelled because a meal cutoff has passed. You can still edit meals with an open deadline.',
             ]);
         }
         $token_no = (string) $order->token_no;
@@ -530,10 +658,25 @@ class OrderMealController extends Controller
         $actor = $req->user();
         $order_id = $req->order_id;
         $order = OrderMeal::withTrashed()->whereKey($order_id)->firstOrFail();
+        if ($actor->role === 'user' && (int) $order->user_id !== (int) $actor->getKey()) {
+            abort(403);
+        }
         if ($order->status === 'Completed') {
             throw ValidationException::withMessages([
                 'order_id' => 'Completed meal orders cannot be restored.',
             ]);
+        }
+        if ($actor->role === 'user' && !$this->memberOrderPermissions($order, allowDeleted: true)['cancel_editable']) {
+            throw ValidationException::withMessages([
+                'order_id' => 'The order cannot be restored because a meal cutoff has passed.',
+            ]);
+        }
+        if (OrderMeal::where('user_id', $order->user_id)
+            ->where('token_no', $order->token_no)
+            ->whereDate('meal_given_date', $order->meal_given_date)
+            ->where('id', '<>', $order->getKey())
+            ->exists()) {
+            return response()->json(['message' => 'An active order already exists for this member on that date.'], 409);
         }
         $token_no =  $order->token_no;
         $result   = $order->restore();

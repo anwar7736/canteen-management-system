@@ -65,7 +65,7 @@ class Profile extends Component {
     	            </div>
 
                     <TokenCard
-                        shopName={localStorage.getItem('shop_name') || 'CanteenOS'}
+                        shopName={localStorage.getItem('shop_name') || 'Smart CanteenAI'}
                         name={name}
                         tokenNo={token_no}
                         email={email}

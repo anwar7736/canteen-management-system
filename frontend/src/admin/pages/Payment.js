@@ -7,6 +7,7 @@ import cogoToast from '../../utils/cogoToast';
 import {Navigate} from 'react-router-dom';
 import SideBar from '../components/SideBar';
 import MemberTokenSelect from '../../components/MemberTokenSelect';
+import Select2Field from '../../components/Select2Field';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
 import {getCurrentMonthDateRange} from '../../utils/dateRange';

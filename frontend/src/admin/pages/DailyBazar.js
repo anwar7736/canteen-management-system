@@ -8,7 +8,7 @@ import {Navigate} from 'react-router-dom';
 import SideBar from '../components/SideBar';
 import confirmAction from '../../utils/confirmAction';
 import {getFieldErrors, getFormError} from '../../utils/formValidation';
-import {getCurrentMonthDateRange} from '../../utils/dateRange';
+import {getCurrentMonthDateRange, getDhakaCurrentDate} from '../../utils/dateRange';
 
 
 class DailyBazar extends React.Component{
@@ -19,6 +19,7 @@ class DailyBazar extends React.Component{
             ...getCurrentMonthDateRange(),
             show : false,
             editID : '',
+            date : getDhakaCurrentDate(),
             name : '',
             amount : '',
             redirectStatus : false,
@@ -44,7 +45,7 @@ class DailyBazar extends React.Component{
         }
 
         clearForm=()=>{
-            this.setState({modalTitle : 'Add Bazar Cost', btnText : 'Save', editID : '', name : '', amount : '', errors: {}, formError: ''});
+            this.setState({modalTitle : 'Add Bazar Cost', btnText : 'Save', editID : '', date: getDhakaCurrentDate(), name : '', amount : '', errors: {}, formError: ''});
             this.componentDidMount();
         }
 
@@ -110,6 +111,7 @@ class DailyBazar extends React.Component{
        Axios.get(API.GetBazarCostById + "/" + id)
                  .then(response=>{
                          this.setState({
+                             date: response.data.date,
                             name: response.data.name,
                             amount: response.data.amount,
                         })
@@ -121,15 +123,17 @@ class DailyBazar extends React.Component{
     }
 
     onSubmitHandler=()=>{
-        const {editID, name, amount} = this.state;
+        const {editID, date, name, amount} = this.state;
       const errors = {};
-      if (!name.trim()) errors.name = 'Enter a name.';
+      if (!date) errors.date = 'Choose a bazar date.';
+      if (!name.trim()) errors.name = 'Enter the bazar item or details.';
       if (!amount) errors.amount = 'Enter the bazar cost.';
       this.setState({errors, formError: ''});
       if (Object.keys(errors).length) return;
 
         this.setState({btnText: editID ? 'Updating...' : 'Saving...'});
           let formData = new FormData;
+        formData.append("date", date);
         formData.append("name", name);
         formData.append("amount", amount);
 
@@ -215,7 +219,7 @@ class DailyBazar extends React.Component{
                 sortable: false,
             },
             {
-                name: 'Name',
+                name: 'Item / Details',
                 selector: 'name',
                 sortable: true,
 
@@ -278,8 +282,11 @@ class DailyBazar extends React.Component{
                         <strong><p className="text-danger">{this.state.modalTitle}</p></strong>
                     </Modal.Header>
                     <Modal.Body>
-                        <label className="form-label"><b>Name</b></label>
-                        <input value={name} aria-invalid={Boolean(this.state.errors.name)} onChange={(e)=> {this.setState({name:e.target.value, errors: {...this.state.errors, name: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.name ? 'is-invalid' : ''}`} type="text" placeholder="Enter name..."/>
+                        <label className="form-label" htmlFor="bazar-cost-date"><b>Bazar Date</b></label>
+                        <input id="bazar-cost-date" value={this.state.date} aria-invalid={Boolean(this.state.errors.date)} onChange={(e)=> {this.setState({date:e.target.value, errors: {...this.state.errors, date: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.date ? 'is-invalid' : ''}`} type="date"/>
+                        {this.state.errors.date && <p className="field-error" role="alert">{this.state.errors.date}</p>}
+                        <label className="form-label" htmlFor="bazar-cost-name"><b>Bazar Item / Details</b></label>
+                        <input id="bazar-cost-name" value={name} aria-invalid={Boolean(this.state.errors.name)} onChange={(e)=> {this.setState({name:e.target.value, errors: {...this.state.errors, name: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.name ? 'is-invalid' : ''}`} type="text" placeholder="e.g. Rice, vegetables, oil..."/>
                         {this.state.errors.name && <p className="field-error" role="alert">{this.state.errors.name}</p>}
                              <label className="form-label"><b>Total Bazar Cost</b></label>
                         <input value={amount} aria-invalid={Boolean(this.state.errors.amount)} onChange={(e)=> {this.setState({amount:e.target.value, errors: {...this.state.errors, amount: ''}, formError: ''})}} className={`form-control form-control-sm ${this.state.errors.amount ? 'is-invalid' : ''}`} type="number" min="0" step="0.01" placeholder="Enter amount..."/>

@@ -210,7 +210,7 @@ class SideBar extends Component {
                             {shopLogo ? <img src={shopLogo} alt="" className="h-8 w-8 rounded-xl object-cover"/> : 'C'}
                         </div>
                         <div className="min-w-0">
-                            <div className="brand-title">CanteenOS</div>
+                            <div className="brand-title">Smart CanteenAI</div>
                             <div className="brand-subtitle">Management workspace</div>
                         </div>
                     </div>

@@ -1394,7 +1394,7 @@ a:focus-visible {
 .assistant-widget-panel {
   display: flex;
   width: min(390px, calc(100vw - 32px));
-  height: min(620px, calc(100vh - 32px));
+  height: min(480px, calc(100vh - 32px));
   flex-direction: column;
 }
 
@@ -1528,12 +1528,12 @@ a:focus-visible {
 }
 
 .assistant-widget--open .assistant-widget-panel {
-  height: min(620px, 100%);
+  height: min(480px, 100%);
 }
 
 @supports (height: 100dvh) {
   .assistant-widget-panel {
-    height: min(620px, calc(100dvh - 32px));
+    height: min(480px, calc(100dvh - 32px));
   }
 }
 
@@ -1740,6 +1740,31 @@ html.dark textarea::placeholder {
     --topbar-height: 64px;
   }
 
+  .browser-push-toggle [role="alert"] {
+    display: none;
+  }
+
+  .browser-push-toggle button {
+    position: relative;
+  }
+
+  .browser-push-toggle-warning {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    display: grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    border: 1px solid var(--surface);
+    border-radius: 50%;
+    background: #e11d48;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
   .user-sidebar,
   .admin-sidebar {
     width: 280px;
@@ -1793,7 +1818,7 @@ html.dark textarea::placeholder {
   .admin-app-main {
     min-height: calc(100vh - 64px);
     margin: 0;
-    padding: 84px 16px 28px;
+    padding: 72px 16px 28px;
   }
 
   .footer {
@@ -1810,6 +1835,14 @@ html.dark textarea::placeholder {
   .assistant-widget--open {
     right: 12px;
     bottom: 76px;
+  }
+
+  .assistant-widget-panel {
+    width: min(360px, calc(100vw - 40px));
+  }
+
+  .assistant-widget--open .assistant-widget-panel {
+    height: min(400px, 100%);
   }
 
   .user-topbar,
@@ -1926,7 +1959,7 @@ html.dark textarea::placeholder {
   }
 
   .admin-app-main {
-    padding: 78px 12px 24px;
+    padding: 72px 12px 24px;
   }
 
   .user-page-main .transaction-preview {
@@ -2662,6 +2695,34 @@ body {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-primary);
+}
+
+.platform-page .platform-plan-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.platform-page .platform-plan-form-actions > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  height: 40px;
+  min-height: 40px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.admin-app-main .platform-page .platform-plan-form-actions > button[type="submit"] {
+  margin-top: 0;
 }
 
 .platform-page > div {
@@ -3897,6 +3958,14 @@ body {
   padding: clamp(16px, 2.4vw, 30px);
 }
 
+.platform-page.platform-support-page {
+  padding: 0;
+}
+
+.platform-support-page .platform-support-chat-page {
+  padding: 0;
+}
+
 .support-chat-heading {
   display: flex;
   align-items: center;
@@ -4391,8 +4460,9 @@ body {
 .support-messenger-scroll-bottom {
   position: absolute;
   z-index: 3;
-  right: 24px;
+  left: 50%;
   bottom: 100px;
+  transform: translateX(-50%);
   display: grid;
   width: 46px;
   height: 46px;
@@ -5023,8 +5093,26 @@ body {
     padding: 14px 12px 22px;
   }
 
+  .platform-support-page .platform-support-chat-page {
+    padding: 0;
+  }
+
   .support-chat-heading {
     align-items: flex-start;
+  }
+
+  .platform-support-page .support-chat-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .platform-support-page .support-chat-heading-copy {
+    flex: 1 1 100%;
+  }
+
+  .platform-support-page .support-chat-status {
+    margin-left: 54px;
   }
 
   .support-chat-heading-mark {
@@ -5047,8 +5135,8 @@ body {
 
   .support-messenger {
     display: flex;
-    height: min(70dvh, calc(100dvh - 340px), 720px);
-    min-height: min(320px, calc(100dvh - 180px));
+    height: min(70dvh, calc(100dvh - 220px), 720px);
+    min-height: min(300px, calc(100dvh - 150px));
     border-radius: 18px;
   }
 
@@ -5188,6 +5276,28 @@ body {
   .support-chat-heading {
     flex-wrap: wrap;
     gap: 10px;
+  }
+
+  .support-messenger-main-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .support-messenger-main-head > .min-w-0 {
+    min-width: 0;
+    flex: 1 1 120px;
+  }
+
+  .support-messenger-main-title,
+  .support-messenger-main-subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .support-messenger-status-pill {
+    margin-left: auto;
   }
 
   .support-chat-status {

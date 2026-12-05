@@ -69,6 +69,9 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
   }, [loadSupportUnreadCount]);
 
   useEffect(() => {
+    if (pathname === '/platform/support') {
+      window.scrollTo(0, 0);
+    }
     restoreSidebarScroll();
   }, [pathname]);
 
@@ -121,7 +124,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
         <div className="brand-lockup">
           <div className="brand-mark" aria-hidden="true">C</div>
           <div className="min-w-0">
-            <div className="brand-title">CanteenOS</div>
+            <div className="brand-title">Smart CanteenAI</div>
             <div className="brand-subtitle">Platform administration</div>
           </div>
         </div>
@@ -173,7 +176,7 @@ export default function PlatformShell({ children }: { children: ReactNode }) {
         </button>
         <div className="min-w-0">
           <div className="topbar-shop">Platform administration</div>
-          <div className="topbar-caption truncate">CanteenOS control plane</div>
+          <div className="topbar-caption truncate">Smart CanteenAI platform</div>
         </div>
         <BrowserPushToggle panel="platform" />
         <button

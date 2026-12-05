@@ -52,7 +52,7 @@ export default function PlatformLoginForm() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="platform-login-title">
         <div className="auth-brand" aria-hidden="true">C</div>
-        <p className="auth-eyebrow">CanteenOS control plane</p>
+        <p className="auth-eyebrow">Smart CanteenAI Platform</p>
         <h1 id="platform-login-title">Platform administration</h1>
         <form noValidate onSubmit={submit}>
           {formError && <p className="auth-error" role="alert">{formError}</p>}

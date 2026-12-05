@@ -4,12 +4,12 @@ import type { MetadataRoute } from 'next';
 export async function GET() {
   const manifest: MetadataRoute.Manifest = createPanelManifest({
     id: '/admin/admin-app',
-    name: 'Canteen Admin',
-    shortName: 'Canteen Admin',
+    name: 'Smart CanteenAI Admin',
+    shortName: 'Smart CanteenAI',
     startUrl: '/admin/',
     scope: '/admin/',
     manifestUrl: '/admin/manifest.webmanifest',
-    description: 'Canteen administration panel.',
+    description: 'Smart CanteenAI administration panel.',
     themeColor: '#1e293b',
   });
 

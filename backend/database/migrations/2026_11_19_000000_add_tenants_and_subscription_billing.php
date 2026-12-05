@@ -122,7 +122,7 @@ return new class extends Migration
         $profileName = DB::table('admin_profile')->value('shop_name');
         $tenantName = is_string($profileName) && trim($profileName) !== ''
             ? trim($profileName)
-            : config('app.name', 'Canteen');
+            : config('app.name', 'Smart CanteenAI');
         $slug = Str::slug($tenantName) ?: 'canteen';
         $baseSlug = $slug;
         $suffix = 2;

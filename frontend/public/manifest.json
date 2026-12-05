@@ -1,6 +1,6 @@
 {
-  "short_name": "Canteen",
-  "name": "Canteen Management",
+  "short_name": "Smart CanteenAI",
+  "name": "Smart CanteenAI",
   "id": "/canteen-member-app",
   "related_applications": [
     {
@@ -32,7 +32,7 @@
   "display": "standalone",
   "theme_color": "#101827",
   "background_color": "#f4f7fb",
-  "description": "Canteen management system",
+  "description": "Smart CanteenAI brings canteen services together",
   "display_override": ["standalone", "minimal-ui"],
   "categories": ["food", "business", "productivity"]
 }

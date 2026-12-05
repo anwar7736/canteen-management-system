@@ -23,7 +23,7 @@ class TwoFactorAuthenticationController extends Controller
             $user->forceFill(['two_factor_secret' => Totp::generateSecret()])->save();
         }
 
-        $issuer = config('app.name', 'CanteenOS');
+        $issuer = config('app.name', 'Smart CanteenAI');
         $account = $user->email ?: $user->username;
         $label = rawurlencode($issuer.':'.$account);
         $uri = 'otpauth://totp/'.$label.'?'.http_build_query([

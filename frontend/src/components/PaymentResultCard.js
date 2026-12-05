@@ -63,7 +63,7 @@ export default function PaymentResultCard({
                     )}
                 </div>
                 <p className="mb-0 mt-4 small" style={{color: 'var(--text-secondary)'}}>
-                    Canteen Management · Secure SSLCommerz checkout
+                    Smart CanteenAI · Secure SSLCommerz checkout
                 </p>
             </section>
         </div>

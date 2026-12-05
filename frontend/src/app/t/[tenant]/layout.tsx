@@ -9,11 +9,11 @@ export async function generateMetadata({
 
   return {
     manifest: '/manifest.json',
-    applicationName: 'Canteen Member',
+    applicationName: 'Smart CanteenAI',
     appleWebApp: {
       capable: true,
       statusBarStyle: 'default',
-      title: 'Canteen Member',
+      title: 'Smart CanteenAI',
     },
   };
 }

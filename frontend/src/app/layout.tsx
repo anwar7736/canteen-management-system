@@ -9,8 +9,8 @@ import './globals.css';
 import Providers from './providers';
 
 export const metadata: Metadata = {
-  title: 'Canteen Management',
-  description: 'Canteen management system',
+  title: 'Smart CanteenAI',
+  description: 'Smart CanteenAI brings canteen services together.',
   manifest: '/manifest.json',
   icons: {
     icon: '/canteen-icon.svg',
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Canteen',
+    title: 'Smart CanteenAI',
   },
 };
 
